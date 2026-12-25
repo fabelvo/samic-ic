@@ -1,0 +1,59 @@
+/* Precision Silicon & Deep Mekong Water Lab — Design Tokens */
+:root {
+  /* Core Surfaces */
+  --bg-abyss: #051017;
+  --bg-surface: #091923;
+  --bg-panel: #0d222f;
+  --bg-panel-elevated: #122d3d;
+  --bg-inset: #06141d;
+
+  /* Ink / Typography */
+  --ink-primary: #ebf5f8;
+  --ink-secondary: #9ab7c5;
+  --ink-muted: #658494;
+  --ink-inverse: #041016;
+
+  /* Semantic Signals */
+  --signal-aqua: #1bd6c9;
+  --signal-aqua-dim: rgba(27, 214, 201, 0.14);
+  --signal-aqua-border: rgba(27, 214, 201, 0.36);
+
+  --signal-gold: #ebb75a;
+  --signal-gold-dim: rgba(235, 183, 90, 0.15);
+  --signal-gold-border: rgba(235, 183, 90, 0.42);
+
+  --signal-crimson: #f4585f;
+  --signal-crimson-dim: rgba(244, 88, 95, 0.16);
+  --signal-crimson-border: rgba(244, 88, 95, 0.46);
+
+  --signal-emerald: #28d186;
+  --signal-emerald-dim: rgba(40, 209, 134, 0.14);
+  --signal-emerald-border: rgba(40, 209, 134, 0.38);
+
+  --signal-sky: #4ba8f5;
+  --signal-sky-dim: rgba(75, 168, 245, 0.15);
+
+  /* Lines & Dividers */
+  --border-subtle: rgba(132, 206, 224, 0.14);
+  --border-medium: rgba(132, 206, 224, 0.25);
+  --border-strong: rgba(132, 206, 224, 0.42);
+
+  /* Typography */
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radius Scale */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Layout */
+  --container-max: 1440px;
+  --header-height: 62px;
+
+  /* Shadows */
+  --shadow-panel: 0 14px 38px rgba(1, 9, 15, 0.45);
+  --shadow-glow-aqua: 0 0 24px rgba(27, 214, 201, 0.18);
+  --shadow-glow-crimson: 0 0 28px rgba(244, 88, 95, 0.26);
+}
