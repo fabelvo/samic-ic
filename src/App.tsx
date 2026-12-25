@@ -1,16 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Columns2, Cpu, GitBranch, Layers, Volume2, VolumeX, Waves } from 'lucide-react';
+import { Cpu, GitBranch, Volume2, VolumeX, Waves } from 'lucide-react';
 import { evaluateSamic, type FanFaultCode, type SimInputs } from './engine/samicEngine';
 import { buzzerAudio } from './engine/buzzerAudio';
 import { Pond3DScene } from './components/Pond3DScene';
 import { Chip3DScene } from './components/Chip3DScene';
 import { Schematic2D } from './components/Schematic2D';
-import { Pond2DCanvas } from './components/Pond2DCanvas';
-import { Oscilloscope2D } from './components/Oscilloscope2D';
 import { ControlPanel } from './components/ControlPanel';
 import { SpecTables } from './components/SpecTables';
 
-type StudioViewMode = 'pond3d' | 'chip3d' | 'schematic2d' | 'lab2d' | 'split';
+type StudioViewMode = 'pond3d' | 'chip3d' | 'schematic2d';
 
 const DEFAULT_INPUTS: SimInputs = {
   temperature: 29.2,
@@ -218,26 +216,6 @@ export const App: React.FC = () => {
                 <GitBranch size={15} />
                 Sơ đồ 2D
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'lab2d'}
-                className={`mode-tab ${viewMode === 'lab2d' ? 'active' : ''}`}
-                onClick={() => setViewMode('lab2d')}
-              >
-                <Layers size={15} />
-                2D Dòng chảy &amp; Sóng
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'split'}
-                className={`mode-tab ${viewMode === 'split' ? 'active' : ''}`}
-                onClick={() => setViewMode('split')}
-              >
-                <Columns2 size={15} />
-                3D + Sơ đồ 2D
-              </button>
             </div>
           </div>
 
@@ -257,18 +235,6 @@ export const App: React.FC = () => {
               {viewMode === 'pond3d' && <Pond3DScene inputs={inputs} evalState={evalState} />}
               {viewMode === 'chip3d' && <Chip3DScene inputs={inputs} evalState={evalState} />}
               {viewMode === 'schematic2d' && <Schematic2D inputs={inputs} evalState={evalState} />}
-              {viewMode === 'lab2d' && (
-                <>
-                  <Pond2DCanvas inputs={inputs} evalState={evalState} />
-                  <Oscilloscope2D inputs={inputs} evalState={evalState} />
-                </>
-              )}
-              {viewMode === 'split' && (
-                <div className="split-stage-grid">
-                  <Pond3DScene inputs={inputs} evalState={evalState} compact showHud={false} />
-                  <Schematic2D inputs={inputs} evalState={evalState} />
-                </div>
-              )}
             </div>
           </div>
         </div>
