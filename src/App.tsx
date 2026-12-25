@@ -247,16 +247,6 @@ export const App: React.FC = () => {
         onSelectEnvPreset={handleEnvPreset}
         onSelectFaultPreset={handleFaultPreset}
       />
-
-      {/* Minimal Footer */}
-      <footer className="site-footer">
-        <div className="container footer-grid">
-          <strong>SAMIC · Mekong-ICDC 2027 (Synopsys SARA × ĐH Cần Thơ)</strong>
-          <span style={{ color: 'var(--ink-muted)' }}>
-            GVHD: ThS. GVC. Trần Hữu Danh · Nhóm 06 SV K51 Thiết kế Vi mạch Bán dẫn
-          </span>
-        </div>
-      </footer>
     </div>
   );
 };
