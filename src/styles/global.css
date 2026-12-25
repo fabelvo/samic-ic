@@ -64,8 +64,7 @@ select:focus-visible {
   top: 0;
   z-index: 50;
   height: var(--header-height);
-  background: rgba(5, 16, 23, 0.88);
-  backdrop-filter: blur(14px);
+  background: rgba(5, 16, 23, 0.96);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -207,15 +206,55 @@ select:focus-visible {
   color: var(--signal-aqua);
 }
 
-/* Hero Section */
-.hero-section {
-  position: relative;
-  padding: 28px 0 34px;
+/* Compact Hero */
+.hero-compact {
+  padding: 16px 0;
   border-bottom: 1px solid var(--border-subtle);
-  background:
-    radial-gradient(circle at 18% 12%, rgba(27, 214, 201, 0.09), transparent 46%),
-    radial-gradient(circle at 82% 24%, rgba(235, 183, 90, 0.06), transparent 42%),
-    linear-gradient(180deg, var(--bg-abyss) 0%, var(--bg-surface) 100%);
+  background: linear-gradient(180deg, var(--bg-abyss) 0%, var(--bg-surface) 100%);
+}
+
+.hero-compact-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hero-title-compact {
+  margin: 0 0 4px;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.hero-desc-compact {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.hero-chips-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spec-tile-mini {
+  padding: 7px 11px;
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
 }
 
 .hero-grid {
@@ -499,8 +538,7 @@ select:focus-visible {
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-medium);
-  background: rgba(5, 16, 23, 0.8);
-  backdrop-filter: blur(8px);
+  background: rgba(5, 16, 23, 0.92);
   color: var(--ink-secondary);
   font-size: 12px;
   font-weight: 600;
@@ -509,7 +547,7 @@ select:focus-visible {
 
 .cam-btn:hover,
 .cam-btn.active {
-  background: rgba(27, 214, 201, 0.18);
+  background: rgba(27, 214, 201, 0.22);
   border-color: var(--signal-aqua-border);
   color: var(--signal-aqua);
 }
@@ -530,8 +568,7 @@ select:focus-visible {
   pointer-events: auto;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  background: rgba(5, 16, 23, 0.84);
-  backdrop-filter: blur(8px);
+  background: rgba(5, 16, 23, 0.92);
   border: 1px solid var(--border-subtle);
 }
 

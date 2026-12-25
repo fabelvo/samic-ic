@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Activity,
-  AlertTriangle,
   Cpu,
   Play,
   RotateCcw,
@@ -38,28 +37,28 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     <aside className="panel-card">
       <div className="panel-header">
         <h3 className="panel-title">
-          <Sliders size={16} color="var(--signal-aqua)" />
-          Bảng Điều Khiển &amp; Tiêm Lỗi
+          <Sliders size={15} color="var(--signal-aqua)" />
+          Điều khiển &amp; Tiêm lỗi
         </h3>
         <div style={{ display: 'flex', gap: 6 }}>
           <button
             type="button"
             className={`icon-btn ${autoDemo ? 'active' : ''}`}
             onClick={onToggleAutoDemo}
-            title="Chạy tự động chuỗi kịch bản thực địa"
+            title="Chạy tự động các kịch bản"
           >
-            {autoDemo ? <Square size={13} /> : <Play size={13} />}
+            {autoDemo ? <Square size={12} /> : <Play size={12} />}
             {autoDemo ? 'Dừng' : 'Auto'}
           </button>
-          <button type="button" className="icon-btn" onClick={onReset} title="Đặt lại trạng thái lý tưởng S0">
-            <RotateCcw size={13} />
+          <button type="button" className="icon-btn" onClick={onReset} title="Đặt lại S0">
+            <RotateCcw size={12} />
           </button>
         </div>
       </div>
 
       <div className="panel-body">
-        {/* Live Decision Banner */}
-        <div className={`decision-banner level-${evalState.alertLevel}`} style={{ marginBottom: 16 }}>
+        {/* Compact Live Decision Banner */}
+        <div className={`decision-banner level-${evalState.alertLevel}`} style={{ marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span
               className={`code-chip ${
@@ -68,19 +67,18 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             >
               {evalState.primaryBadge}
             </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-secondary)' }}>
               {evalState.alertLevel === 2
-                ? 'ĐÈN ĐỎ + CÒI (MỨC 2)'
+                ? 'ĐỎ + CÒI (M2)'
                 : evalState.alertLevel === 1
-                ? 'ĐÈN VÀNG (MỨC 1)'
-                : 'ĐÈN XANH (BÌNH THƯỜNG)'}
+                ? 'VÀNG (M1)'
+                : 'XANH (OK)'}
             </span>
           </div>
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink-primary)' }}>{evalState.statusTitle}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{evalState.diagnosisText}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-primary)' }}>{evalState.statusTitle}</div>
           <div
             style={{
-              fontSize: 12.5,
+              fontSize: 12,
               color:
                 evalState.alertLevel === 2
                   ? 'var(--signal-crimson)'
@@ -88,11 +86,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   ? 'var(--signal-gold)'
                   : 'var(--signal-aqua)',
               fontWeight: 600,
-              paddingTop: 4,
-              borderTop: '1px solid rgba(132,206,224,0.14)',
             }}
           >
-            Đáp ứng IC: {evalState.icActionText}
+            {evalState.icActionText}
           </div>
         </div>
 
@@ -101,7 +97,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           <div className="ctrl-label-row">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Thermometer size={14} color="var(--signal-aqua)" />
-              Nhiệt độ nước (I2C)
+              Nhiệt độ
             </span>
             <span
               className="ctrl-value"
@@ -119,7 +115,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
           <input
             type="range"
-            className="range-slider"
+            className="range-slider slider-temp"
             min={20}
             max={38}
             step={0.1}
@@ -134,10 +130,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <span>38°</span>
           </div>
 
-          <div className="ctrl-label-row" style={{ marginTop: 14 }}>
+          <div className="ctrl-label-row" style={{ marginTop: 12 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Waves size={14} color="var(--signal-sky)" />
-              Độ pH nước (I2C)
+              Độ pH
             </span>
             <span
               className="ctrl-value"
@@ -155,7 +151,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
           <input
             type="range"
-            className="range-slider"
+            className="range-slider slider-ph"
             min={6.0}
             max={10.0}
             step={0.05}
@@ -174,21 +170,21 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         {/* Environmental State Presets S0 - S6 */}
         <div className="ctrl-group">
           <div className="ctrl-label-row">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Activity size={14} color="var(--signal-aqua)" />
-              Kịch bản Môi trường (Bảng 3)
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+              <Activity size={13} color="var(--signal-aqua)" />
+              Môi trường (S0–S6)
             </span>
           </div>
           <div className="preset-grid">
             {(
               [
                 { code: 'S0', label: 'S0 OK', cls: '' },
-                { code: 'S1', label: 'S1 Nóng 1', cls: 'warn' },
-                { code: 'S2', label: 'S2 Lạnh 1', cls: 'warn' },
-                { code: 'S3', label: 'S3 pH 1', cls: 'warn' },
-                { code: 'S4', label: 'S4 Nóng 2', cls: 'fault' },
-                { code: 'S5', label: 'S5 Lạnh 2', cls: 'fault' },
-                { code: 'S6', label: 'S6 pH 2', cls: 'fault' },
+                { code: 'S1', label: 'S1 Nóng', cls: 'warn' },
+                { code: 'S2', label: 'S2 Lạnh', cls: 'warn' },
+                { code: 'S3', label: 'S3 pH', cls: 'warn' },
+                { code: 'S4', label: 'S4 >33°', cls: 'fault' },
+                { code: 'S5', label: 'S5 <24°', cls: 'fault' },
+                { code: 'S6', label: 'S6 pH!', cls: 'fault' },
               ] as const
             ).map((p) => (
               <button
@@ -205,24 +201,24 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
         </div>
 
-        {/* Device & Sensor Fault Injection F1 - F5 & E1 */}
+        {/* Fault Injection F1 - F5 & E1 */}
         <div className="ctrl-group">
           <div className="ctrl-label-row">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <ShieldAlert size={14} color="var(--signal-crimson)" />
-              Tiêm Sự cố Quạt &amp; Cảm biến (Bảng 5)
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+              <ShieldAlert size={13} color="var(--signal-crimson)" />
+              Sự cố (F1–F5 · E1)
             </span>
           </div>
           <div className="preset-grid">
             {(
               [
-                { code: 'NONE', label: 'Không lỗi', cls: '' },
-                { code: 'F1', label: 'F1 Mất áp', cls: 'fault' },
-                { code: 'F2', label: 'F2 Đứt dây', cls: 'fault' },
-                { code: 'F3', label: 'F3 Non tải', cls: 'warn' },
-                { code: 'F4', label: 'F4 Quá tải', cls: 'fault' },
-                { code: 'F5', label: 'F5 Dính RL', cls: 'fault' },
-                { code: 'E1', label: 'E1 NACK', cls: 'fault' },
+                { code: 'NONE', label: 'Tắt lỗi', cls: '' },
+                { code: 'F1', label: 'F1 Áp=0', cls: 'fault' },
+                { code: 'F2', label: 'F2 I=0', cls: 'fault' },
+                { code: 'F3', label: 'F3 Non', cls: 'warn' },
+                { code: 'F4', label: 'F4 Quá', cls: 'fault' },
+                { code: 'F5', label: 'F5 Dính', cls: 'fault' },
+                { code: 'E1', label: 'E1 I2C', cls: 'fault' },
               ] as const
             ).map((f) => {
               const isActive =
@@ -245,40 +241,34 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
         </div>
 
-        {/* Hardware & Field Toggles */}
+        {/* Switches */}
         <div className="ctrl-group">
           <div className="toggle-row">
-            <span>Lịch chạy Quạt 1 (Theo lịch)</span>
+            <span>Lịch Quạt 1</span>
             <button
               type="button"
-              aria-label="Bật tắt lịch chạy Quạt 1"
+              aria-label="Lịch Quạt 1"
               className={`toggle-switch ${inputs.scheduleOn ? 'on' : ''}`}
               onClick={() => onChange({ scheduleOn: !inputs.scheduleOn })}
             />
           </div>
 
           <div className="toggle-row">
-            <span>Chổi gạt rửa đầu dò (30s)</span>
+            <span>Chổi gạt đầu dò</span>
             <button
               type="button"
-              aria-label="Bật tắt chổi gạt rửa đầu dò"
+              aria-label="Chổi gạt đầu dò"
               className={`toggle-switch ${inputs.wiperActive ? 'on' : ''}`}
               onClick={() => onChange({ wiperActive: !inputs.wiperActive })}
             />
           </div>
 
-          <div className="ctrl-label-row" style={{ marginTop: 10 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
-              <AlertTriangle size={13} color="var(--signal-gold)" />
-              Công tắc tay tủ điện (Mã Gray)
-            </span>
-          </div>
-          <div className="preset-grid preset-grid-3">
+          <div className="preset-grid preset-grid-3" style={{ marginTop: 8 }}>
             {(
               [
-                { val: 'AUTO', label: 'Tự động (00)' },
-                { val: 'FORCE_ON', label: 'Ép bật (01)' },
-                { val: 'FORCE_OFF', label: 'Ép tắt (10)' },
+                { val: 'AUTO', label: 'Auto 00' },
+                { val: 'FORCE_ON', label: 'Bật 01' },
+                { val: 'FORCE_OFF', label: 'Tắt 10' },
               ] as { val: ManualOverride; label: string }[]
             ).map((m) => (
               <button
@@ -295,16 +285,16 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
         </div>
 
-        {/* Optional v3 Expansion Mode (DO & Salinity EC from Table 2 / Mentor v1) */}
+        {/* v3 Expansion Toggle */}
         <div className="ctrl-group">
-          <div className="toggle-row" style={{ marginBottom: inputs.expansionMode ? 10 : 0 }}>
+          <div className="toggle-row" style={{ marginBottom: inputs.expansionMode ? 8 : 0 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Cpu size={14} color="var(--signal-gold)" />
-              Mở rộng v3: DO &amp; Độ mặn EC
+              <Cpu size={13} color="var(--signal-gold)" />
+              Mở rộng DO &amp; EC
             </span>
             <button
               type="button"
-              aria-label="Bật chế độ mở rộng DO và độ mặn"
+              aria-label="Mở rộng DO và EC"
               className={`toggle-switch ${inputs.expansionMode ? 'on' : ''}`}
               onClick={() => onChange({ expansionMode: !inputs.expansionMode })}
             />
@@ -313,7 +303,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           {inputs.expansionMode && (
             <div style={{ paddingTop: 4 }}>
               <div className="ctrl-label-row">
-                <span>Oxy hòa tan DO (Tham khảo)</span>
+                <span>DO</span>
                 <span className="ctrl-value" style={{ color: inputs.doValue < 3.5 ? 'var(--signal-crimson)' : inputs.doValue < 5 ? 'var(--signal-gold)' : 'var(--signal-emerald)' }}>
                   {inputs.doValue.toFixed(1)} mg/L
                 </span>
@@ -328,10 +318,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 onChange={(e) => onChange({ doValue: parseFloat(e.target.value) })}
               />
 
-              <div className="ctrl-label-row" style={{ marginTop: 10 }}>
-                <span>Độ mặn EC (Bù nhiệt LUT)</span>
+              <div className="ctrl-label-row" style={{ marginTop: 8 }}>
+                <span>Độ mặn (LUT)</span>
                 <span className="ctrl-value" style={{ color: 'var(--signal-aqua)' }}>
-                  {inputs.salinity.toFixed(1)} ‰ (k={evalState.ecCompK.toFixed(3)})
+                  {inputs.salinity.toFixed(1)}‰ · k={evalState.ecCompK.toFixed(3)}
                 </span>
               </div>
               <input

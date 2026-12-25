@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ADC_NOMINAL_MAX, ADC_NOMINAL_MIN, type SimEvaluation, type SimInputs } from '../engine/samicEngine';
+import { useInViewport } from '../hooks/useInViewport';
 
 interface Oscilloscope2DProps {
   inputs: SimInputs;
@@ -16,8 +17,14 @@ interface SamplePoint {
 
 export const Oscilloscope2D: React.FC<Oscilloscope2DProps> = ({ inputs, evalState }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isVisible = useInViewport(canvasRef);
+  const visibleRef = useRef(true);
   const stateRef = useRef({ inputs, evalState });
   const historyRef = useRef<SamplePoint[]>([]);
+
+  useEffect(() => {
+    visibleRef.current = isVisible;
+  }, [isVisible]);
 
   useEffect(() => {
     stateRef.current = { inputs, evalState };
@@ -47,7 +54,9 @@ export const Oscilloscope2D: React.FC<Oscilloscope2DProps> = ({ inputs, evalStat
 
     const render = () => {
       animId = requestAnimationFrame(render);
+      if (!visibleRef.current) return;
       frame++;
+      if (frame % 2 !== 0) return; // Crisp 30fps oscilloscope -> halves CPU load
       const { inputs: curIn, evalState: curEval } = stateRef.current;
 
       if (frame % 4 === 0) {

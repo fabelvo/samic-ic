@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { SimEvaluation, SimInputs } from '../engine/samicEngine';
+import { useInViewport } from '../hooks/useInViewport';
 
 interface Pond2DCanvasProps {
   inputs: SimInputs;
@@ -8,7 +9,13 @@ interface Pond2DCanvasProps {
 
 export const Pond2DCanvas: React.FC<Pond2DCanvasProps> = ({ inputs, evalState }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isVisible = useInViewport(canvasRef);
+  const visibleRef = useRef(true);
   const stateRef = useRef({ inputs, evalState });
+
+  useEffect(() => {
+    visibleRef.current = isVisible;
+  }, [isVisible]);
 
   useEffect(() => {
     stateRef.current = { inputs, evalState };
@@ -42,6 +49,7 @@ export const Pond2DCanvas: React.FC<Pond2DCanvasProps> = ({ inputs, evalState })
 
     const render = () => {
       animId = requestAnimationFrame(render);
+      if (!visibleRef.current) return;
       time += 0.016;
       const { inputs: curIn, evalState: curEval } = stateRef.current;
 

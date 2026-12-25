@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SimEvaluation, SimInputs } from '../engine/samicEngine';
+import { useInViewport } from '../hooks/useInViewport';
 
 interface Chip3DSceneProps {
   inputs: SimInputs;
@@ -96,8 +97,14 @@ const DIE_BLOCKS: DieBlockInfo[] = [
 
 export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, compact = false }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const isVisible = useInViewport(containerRef);
+  const visibleRef = useRef(true);
   const stateRef = useRef({ inputs, evalState });
   const [lidOpen, setLidOpen] = useState(true);
+
+  useEffect(() => {
+    visibleRef.current = isVisible;
+  }, [isVisible]);
   const lidOpenRef = useRef(true);
   const [selectedBlock, setSelectedBlock] = useState<DieBlockInfo>(DIE_BLOCKS[5]);
 
@@ -121,7 +128,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(el.clientWidth, el.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;
     el.appendChild(renderer.domElement);
@@ -380,6 +387,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      if (!visibleRef.current) return;
       const t = clock.elapsedTime;
       const { evalState: curEval } = stateRef.current;
 
@@ -471,8 +479,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
           left: 10,
           right: 10,
           zIndex: 10,
-          background: 'rgba(5, 16, 23, 0.88)',
-          backdropFilter: 'blur(10px)',
+          background: 'rgba(5, 16, 23, 0.93)',
           border: '1px solid var(--border-medium)',
           borderRadius: 10,
           padding: compact ? '7px 11px' : '10px 14px',

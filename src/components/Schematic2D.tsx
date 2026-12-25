@@ -109,9 +109,9 @@ export const Schematic2D: React.FC<Schematic2DProps> = ({ inputs, evalState }) =
   return (
     <div className="panel-card" style={{ overflow: 'hidden' }}>
       <div className="panel-header">
-        <h3 className="panel-title">Sơ đồ Nguyên lý Hoạt động SAMIC (Trực quan 2D · Thời gian thực)</h3>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-muted)' }}>
-          Hình 1 · Final/SAMIC.docx (Nhấp từng khối để xem chi tiết)
+        <h3 className="panel-title">Sơ đồ Nguyên lý 2D (Hình 1 · SAMIC)</h3>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--ink-muted)' }}>
+          Nhấp khối để xem chi tiết
         </span>
       </div>
       <div style={{ padding: '14px 16px 8px', background: 'var(--bg-inset)' }}>

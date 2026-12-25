@@ -1,11 +1,14 @@
-import React from 'react';
-import type { FanFaultCode, SimEvaluation } from '../engine/samicEngine';
+import React, { useState } from 'react';
+import { ADC_NOMINAL_MAX, ADC_NOMINAL_MIN, type FanFaultCode, type SimEvaluation, type SimInputs } from '../engine/samicEngine';
 
 interface SpecTablesProps {
+  inputs: SimInputs;
   evalState: SimEvaluation;
   onSelectEnvPreset: (code: 'S0' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6') => void;
   onSelectFaultPreset: (code: 'NONE' | FanFaultCode | 'E1') => void;
 }
+
+type TableTab = 'states' | 'faults' | 'q88';
 
 const ENV_ROWS: {
   code: 'S0' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6';
@@ -15,13 +18,13 @@ const ENV_ROWS: {
   alert: string;
   level: 0 | 1 | 2;
 }[] = [
-  { code: 'S0', cond: '27,0 ≤ T ≤ 31,0 °C và 7,5 ≤ pH ≤ 8,5', q1: 'Theo lịch', q2: 'Tắt', alert: 'Không (Đèn xanh)', level: 0 },
-  { code: 'S1', cond: '31,0 < T ≤ 33,0 °C', q1: 'Bật', q2: 'Tắt', alert: 'Mức 1 (Đèn vàng)', level: 1 },
-  { code: 'S2', cond: '24,0 ≤ T < 27,0 °C', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 1 (Đèn vàng)', level: 1 },
-  { code: 'S3', cond: '7,0 ≤ pH < 7,5 hoặc 8,5 < pH ≤ 9,0', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 1 (Đèn vàng)', level: 1 },
-  { code: 'S4', cond: 'T > 33,0 °C', q1: 'Bật', q2: 'Bật', alert: 'Mức 2 (Đèn đỏ + Còi)', level: 2 },
-  { code: 'S5', cond: 'T < 24,0 °C', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 2 (Đèn đỏ + Còi)', level: 2 },
-  { code: 'S6', cond: 'pH < 7,0 hoặc pH > 9,0', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 2 (Đèn đỏ + Còi)', level: 2 },
+  { code: 'S0', cond: '27,0 ≤ T ≤ 31,0 °C · 7,5 ≤ pH ≤ 8,5', q1: 'Theo lịch', q2: 'Tắt', alert: 'Đèn xanh', level: 0 },
+  { code: 'S1', cond: '31,0 < T ≤ 33,0 °C', q1: 'Bật', q2: 'Tắt', alert: 'Mức 1 (Vàng)', level: 1 },
+  { code: 'S2', cond: '24,0 ≤ T < 27,0 °C', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 1 (Vàng)', level: 1 },
+  { code: 'S3', cond: '7,0–7,5 hoặc 8,5–9,0 pH', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 1 (Vàng)', level: 1 },
+  { code: 'S4', cond: 'T > 33,0 °C', q1: 'Bật', q2: 'Bật', alert: 'Mức 2 (Đỏ + Còi)', level: 2 },
+  { code: 'S5', cond: 'T < 24,0 °C', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 2 (Đỏ + Còi)', level: 2 },
+  { code: 'S6', cond: 'pH < 7,0 hoặc pH > 9,0', q1: 'Theo lịch', q2: 'Tắt', alert: 'Mức 2 (Đỏ + Còi)', level: 2 },
 ];
 
 const FAULT_ROWS: {
@@ -32,253 +35,202 @@ const FAULT_ROWS: {
   alert: string;
   level: 1 | 2;
 }[] = [
-  {
-    code: 'F1',
-    sign: 'Lệnh bật, không có điện áp (V = 0)',
-    cause: 'Mất nguồn, hỏng rơ-le',
-    action: 'Chuyển sang nhóm quạt dự phòng (Quạt 2)',
-    alert: 'Khẩn cấp',
-    level: 2,
-  },
-  {
-    code: 'F2',
-    sign: 'Có điện áp (V = 1), dòng ≈ 0',
-    cause: 'Đứt dây, cháy cuộn dây',
-    action: 'Chuyển sang nhóm quạt dự phòng (Quạt 2)',
-    alert: 'Khẩn cấp',
-    level: 2,
-  },
-  {
-    code: 'F3',
-    sign: 'Dòng thấp hơn định mức (ADC < 1400)',
-    cause: 'Non tải, gãy cánh, tuột khớp',
-    action: 'Duy trì Quạt 1, bật thêm nhóm dự phòng',
-    alert: 'Mức 1',
-    level: 1,
-  },
-  {
-    code: 'F4',
-    sign: 'Dòng cao hơn định mức (ADC > 3100)',
-    cause: 'Kẹt trục, quá tải',
-    action: 'Ngắt nhóm lỗi (Quạt 1), chuyển dự phòng',
-    alert: 'Khẩn cấp',
-    level: 2,
-  },
-  {
-    code: 'F5',
-    sign: 'Lệnh tắt, vẫn có điện áp hoặc dòng',
-    cause: 'Dính tiếp điểm rơ-le',
-    action: 'Yêu cầu kiểm tra tủ điện ngay',
-    alert: 'Khẩn cấp',
-    level: 2,
-  },
-  {
-    code: 'E1',
-    sign: 'Cảm biến trả NACK hoặc quá thời gian',
-    cause: 'Đứt dây, hỏng cảm biến I2C',
-    action: 'Bật nhóm quạt chính (Quạt 1) để an toàn',
-    alert: 'Khẩn cấp',
-    level: 2,
-  },
+  { code: 'F1', sign: 'Lệnh bật, V = 0', cause: 'Mất nguồn, hỏng rơ-le', action: 'Chuyển Quạt 2 dự phòng', alert: 'Khẩn cấp', level: 2 },
+  { code: 'F2', sign: 'V = 1, dòng ≈ 0', cause: 'Đứt dây, cháy cuộn dây', action: 'Chuyển Quạt 2 dự phòng', alert: 'Khẩn cấp', level: 2 },
+  { code: 'F3', sign: 'ADC < 1400', cause: 'Non tải, gãy cánh', action: 'Duy trì + bật Quạt 2', alert: 'Mức 1', level: 1 },
+  { code: 'F4', sign: 'ADC > 3100', cause: 'Kẹt trục, quá tải', action: 'Ngắt Quạt 1, chuyển Quạt 2', alert: 'Khẩn cấp', level: 2 },
+  { code: 'F5', sign: 'Lệnh tắt, V=1 / I>0', cause: 'Dính tiếp điểm rơ-le', action: 'Báo kiểm tra tủ điện', alert: 'Khẩn cấp', level: 2 },
+  { code: 'E1', sign: 'I2C NACK / Timeout', cause: 'Đứt dây, hỏng cảm biến', action: 'Ép bật Quạt 1 an toàn', alert: 'Khẩn cấp', level: 2 },
 ];
 
-export const SpecTables: React.FC<SpecTablesProps> = ({ evalState, onSelectEnvPreset, onSelectFaultPreset }) => {
+export const SpecTables: React.FC<SpecTablesProps> = ({ inputs, evalState, onSelectEnvPreset, onSelectFaultPreset }) => {
+  const [tab, setTab] = useState<TableTab>('states');
+  const adcPct = Math.min(100, Math.max(0, (evalState.adc12Current / 4095) * 100));
+  const minPct = (ADC_NOMINAL_MIN / 4095) * 100;
+  const maxPct = (ADC_NOMINAL_MAX / 4095) * 100;
+
   return (
-    <section id="tables" className="section-block">
+    <section id="tables" className="section-block" style={{ padding: '28px 0 36px' }}>
       <div className="container">
-        <div className="section-header">
+        <div className="section-header" style={{ marginBottom: 16 }}>
           <div>
-            <h2 className="section-title">Bảng Trạng thái Điều khiển &amp; Giám sát An toàn (Tương tác trực tiếp)</h2>
-            <p className="section-lead">
-              Đồng bộ 100% với Bảng 1–5 trong tài liệu Final/SAMIC.docx. Nhấp vào bất kỳ dòng nào bên dưới để nạp trực tiếp kịch bản đó vào mô phỏng 3D và 2D.
-            </p>
-          </div>
-          <span className="code-chip ok">Tôm thẻ chân trắng · 150–300 con/m²</span>
-        </div>
-
-        {/* Table 3 & Table 5 side by side on wide screens */}
-        <div className="grid-2" style={{ marginBottom: 22 }}>
-          {/* Table 3 */}
-          <div>
-            <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>
-              Bảng 3. Trạng thái hoạt động của IC theo điều kiện môi trường
-            </h3>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Mã</th>
-                    <th>Điều kiện (T: °C, pH)</th>
-                    <th>Quạt 1</th>
-                    <th>Quạt 2</th>
-                    <th>Cảnh báo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ENV_ROWS.map((row) => {
-                    const isActive =
-                      evalState.activeFaultCode === 'NONE' && evalState.activeEnvCodes.includes(row.code);
-                    return (
-                      <tr
-                        key={row.code}
-                        className={`clickable ${isActive ? `active-row-${row.level}` : ''}`}
-                        onClick={() => onSelectEnvPreset(row.code)}
-                      >
-                        <td>
-                          <span className={`code-chip ${row.level === 2 ? 'crit' : row.level === 1 ? 'warn' : 'ok'}`}>
-                            {row.code}
-                          </span>
-                        </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{row.cond}</td>
-                        <td>{row.q1}</td>
-                        <td>{row.q2}</td>
-                        <td>{row.alert}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <h2 className="section-title" style={{ fontSize: '1.35rem', marginBottom: 2 }}>
+              Bảng Đặc tả &amp; Thanh ghi Thời gian thực
+            </h2>
           </div>
 
-          {/* Table 5 */}
-          <div>
-            <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>
-              Bảng 5. Trạng thái giám sát và xử lý sự cố thiết bị (Vòng kín)
-            </h3>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Mã</th>
-                    <th>Dấu hiệu nhận biết</th>
-                    <th>Sự cố</th>
-                    <th>Đáp ứng của IC</th>
-                    <th>Mức</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {FAULT_ROWS.map((row) => {
-                    const isActive = evalState.activeFaultCode === row.code;
-                    return (
-                      <tr
-                        key={row.code}
-                        className={`clickable ${isActive ? `active-row-${row.level}` : ''}`}
-                        onClick={() => onSelectFaultPreset(row.code)}
-                      >
-                        <td>
-                          <span className={`code-chip ${row.level === 2 ? 'crit' : 'warn'}`}>{row.code}</span>
-                        </td>
-                        <td>{row.sign}</td>
-                        <td style={{ color: 'var(--ink-secondary)' }}>{row.cause}</td>
-                        <td>{row.action}</td>
-                        <td>{row.alert}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <div className="mode-tabs" role="tablist">
+            <button type="button" className={`mode-tab ${tab === 'states' ? 'active' : ''}`} onClick={() => setTab('states')}>
+              Trạng thái S0–S6
+            </button>
+            <button type="button" className={`mode-tab ${tab === 'faults' ? 'active' : ''}`} onClick={() => setTab('faults')}>
+              Sự cố F1–F5 · E1
+            </button>
+            <button type="button" className={`mode-tab ${tab === 'q88' ? 'active' : ''}`} onClick={() => setTab('q88')}>
+              Thanh ghi Q8.8 &amp; ADC
+            </button>
           </div>
         </div>
 
-        {/* Table 1 & Table 2: Shrimp thresholds & Reference DO/Salinity */}
-        <div className="grid-2">
-          <div>
-            <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>
-              Bảng 1 &amp; 2. Ngưỡng môi trường Tôm thẻ chân trắng (Lý tưởng · Mức 1 · Mức 2)
-            </h3>
-            <div className="data-table-wrap">
-              <table className="data-table" style={{ fontSize: 12.2 }}>
-                <thead>
-                  <tr>
-                    <th style={{ padding: '9px 9px' }}>Vùng</th>
-                    <th style={{ padding: '9px 9px' }}>pH (I2C)</th>
-                    <th style={{ padding: '9px 9px' }}>Nhiệt °C (I2C)</th>
-                    <th style={{ padding: '9px 9px' }}>DO (Ref)</th>
-                    <th style={{ padding: '9px 9px' }}>Độ mặn (Ref)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: '9px 9px' }}>
-                      <span className="code-chip ok">Lý tưởng</span>
-                    </td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)' }}>7,5–8,5</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)' }}>27,0–31,0</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}>≥ 5,0</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}>15–25‰</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '9px 9px' }}>
-                      <span className="code-chip warn">Mức 1</span>
-                    </td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)' }}>7–7,5 / 8,5–9</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)' }}>24–27 / 31–33</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}>3,5–5,0</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}>5–15 / 25–35‰</td>
-                  </tr>
-                  <tr>
-                    <td style={{ padding: '9px 9px' }}>
-                      <span className="code-chip crit">Mức 2</span>
-                    </td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)' }}>&lt;7,0 / &gt;9,0</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)' }}>&lt;24 / &gt;33</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}>&lt; 3,5</td>
-                    <td style={{ padding: '9px 9px', fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)' }}>&lt;5 / &gt;35‰</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+        {tab === 'states' && (
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Điều kiện (Nhấp để mô phỏng)</th>
+                  <th>Quạt 1</th>
+                  <th>Quạt 2</th>
+                  <th>Cảnh báo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ENV_ROWS.map((row) => {
+                  const isActive = evalState.activeFaultCode === 'NONE' && evalState.activeEnvCodes.includes(row.code);
+                  return (
+                    <tr
+                      key={row.code}
+                      className={`clickable ${isActive ? `active-row-${row.level}` : ''}`}
+                      onClick={() => onSelectEnvPreset(row.code)}
+                    >
+                      <td>
+                        <span className={`code-chip ${row.level === 2 ? 'crit' : row.level === 1 ? 'warn' : 'ok'}`}>
+                          {row.code}
+                        </span>
+                      </td>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{row.cond}</td>
+                      <td>{row.q1}</td>
+                      <td>{row.q2}</td>
+                      <td>{row.alert}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        )}
 
-          {/* Table 4 + Paddlewheel Engineering Note */}
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">Bảng 4. Phân cấp Đèn/Còi &amp; Cấu hình Quạt cánh guồng</h3>
+        {tab === 'faults' && (
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Dấu hiệu (Nhấp để tiêm lỗi)</th>
+                  <th>Nguyên nhân</th>
+                  <th>Đáp ứng SAMIC</th>
+                  <th>Mức</th>
+                </tr>
+              </thead>
+              <tbody>
+                {FAULT_ROWS.map((row) => {
+                  const isActive = evalState.activeFaultCode === row.code;
+                  return (
+                    <tr
+                      key={row.code}
+                      className={`clickable ${isActive ? `active-row-${row.level}` : ''}`}
+                      onClick={() => onSelectFaultPreset(row.code)}
+                    >
+                      <td>
+                        <span className={`code-chip ${row.level === 2 ? 'crit' : 'warn'}`}>{row.code}</span>
+                      </td>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{row.sign}</td>
+                      <td style={{ color: 'var(--ink-secondary)' }}>{row.cause}</td>
+                      <td>{row.action}</td>
+                      <td>{row.alert}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === 'q88' && (
+          <div className="grid-2">
+            <div className="panel-card">
+              <div className="panel-body">
+                {[
+                  { lbl: 'Nhiệt độ', val: `${inputs.temperature.toFixed(1)}°C`, q: evalState.tempQ88 },
+                  { lbl: 'Độ pH', val: `pH ${inputs.ph.toFixed(2)}`, q: evalState.phQ88 },
+                ].map((item) => (
+                  <div key={item.lbl} style={{ marginBottom: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                      <strong>{item.lbl}</strong>
+                      <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--signal-aqua)' }}>
+                        {item.val} → {item.q.hex}
+                      </span>
+                    </div>
+                    <div className="bit-row">
+                      {item.q.bits.split('').map((b, i) => (
+                        <div key={i} className={`bit-cell ${i === 0 ? 'sign' : i <= 7 ? 'int-bit' : 'frac-bit'}`}>
+                          {b}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="grid-3">
-                <div
-                  style={{
-                    padding: 10,
-                    borderRadius: 8,
-                    background: 'var(--signal-emerald-dim)',
-                    border: '1px solid var(--signal-emerald-border)',
-                  }}
-                >
-                  <div style={{ fontWeight: 700, color: 'var(--signal-emerald)', fontSize: 13 }}>Đèn xanh</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>Trạng thái bình thường (S0)</div>
+
+            <div className="panel-card">
+              <div className="panel-body">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 8 }}>
+                  <strong>ADC 12-bit Dòng Quạt 1</strong>
+                  <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--signal-gold)' }}>
+                    {evalState.adc12Current}/4095 ({evalState.fan1CurrentAmp.toFixed(2)} A) · V={evalState.voltageLogic}
+                  </span>
                 </div>
                 <div
                   style={{
-                    padding: 10,
-                    borderRadius: 8,
-                    background: 'var(--signal-gold-dim)',
-                    border: '1px solid var(--signal-gold-border)',
+                    position: 'relative',
+                    height: 24,
+                    borderRadius: 6,
+                    background: 'var(--bg-inset)',
+                    border: '1px solid var(--border-medium)',
+                    overflow: 'hidden',
                   }}
                 >
-                  <div style={{ fontWeight: 700, color: 'var(--signal-gold)', fontSize: 13 }}>Đèn vàng</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>Cảnh báo Mức 1 (S1–S3, F3)</div>
+                  <div style={{ position: 'absolute', left: 0, width: '5%', top: 0, bottom: 0, background: 'rgba(244,88,95,0.35)' }} />
+                  <div style={{ position: 'absolute', left: '5%', width: `${minPct - 5}%`, top: 0, bottom: 0, background: 'rgba(235,183,90,0.22)' }} />
+                  <div style={{ position: 'absolute', left: `${minPct}%`, width: `${maxPct - minPct}%`, top: 0, bottom: 0, background: 'rgba(40,209,134,0.24)' }} />
+                  <div style={{ position: 'absolute', left: `${maxPct}%`, right: 0, top: 0, bottom: 0, background: 'rgba(244,88,95,0.32)' }} />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `calc(${adcPct}% - 2px)`,
+                      top: 0,
+                      bottom: 0,
+                      width: 4,
+                      background: '#ebf5f8',
+                      transition: 'left 0.12s ease',
+                    }}
+                  />
                 </div>
                 <div
                   style={{
-                    padding: 10,
-                    borderRadius: 8,
-                    background: 'var(--signal-crimson-dim)',
-                    border: '1px solid var(--signal-crimson-border)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 10.5,
+                    color: 'var(--ink-muted)',
+                    marginTop: 5,
                   }}
                 >
-                  <div style={{ fontWeight: 700, color: 'var(--signal-crimson)', fontSize: 13 }}>Đèn đỏ + Còi</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>Khẩn cấp Mức 2 (S4–S6, F1/2/4/5, E1)</div>
+                  <span>F2 (0)</span>
+                  <span>F3 (&lt;1400)</span>
+                  <span style={{ color: 'var(--signal-emerald)' }}>Định mức (1400–3100)</span>
+                  <span>F4 (&gt;3100)</span>
+                </div>
+
+                <div style={{ display: 'flex', gap: 16, marginTop: 14, fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                  <span>Tôm thẻ chân trắng: <strong>150–300 con/m²</strong></span>
+                  <span>Quạt: <strong>1–2 HP (400–500 kg/HP)</strong></span>
                 </div>
               </div>
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
-                Quạt cánh guồng (paddlewheel aerator) loại <strong>1–2 HP</strong> phổ biến trong ao nuôi tôm; mỗi mã lực bổ sung cho phép nuôi thêm khoảng <strong>400–500 kg tôm</strong> (Boyd et al., 2020). SAMIC tách thành 2 nhóm: <strong>Quạt 1 (chính)</strong> chạy theo lịch và tự động kích hoạt khi T &gt; 31°C, <strong>Quạt 2 (tăng cường/dự phòng)</strong> bật khi T &gt; 33°C hoặc khi Quạt 1 gặp sự cố F1–F4.
-              </p>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

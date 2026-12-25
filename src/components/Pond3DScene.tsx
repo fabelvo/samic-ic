@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SimEvaluation, SimInputs } from '../engine/samicEngine';
+import { useInViewport } from '../hooks/useInViewport';
 
 interface Pond3DSceneProps {
   inputs: SimInputs;
@@ -21,8 +22,14 @@ const CAM_PRESETS: Record<CamPreset, { pos: [number, number, number]; target: [n
 
 export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, compact = false, showHud = true }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const isVisible = useInViewport(containerRef);
+  const visibleRef = useRef(true);
   const stateRef = useRef({ inputs, evalState });
   const [camPreset, setCamPreset] = useState<CamPreset>('overview');
+
+  useEffect(() => {
+    visibleRef.current = isVisible;
+  }, [isVisible]);
   const camTargetRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; active: boolean }>({
     pos: new THREE.Vector3(...CAM_PRESETS.overview.pos),
     target: new THREE.Vector3(...CAM_PRESETS.overview.target),
@@ -55,9 +62,8 @@ export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, com
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(el.clientWidth, el.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.shadowMap.enabled = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     el.appendChild(renderer.domElement);
@@ -150,27 +156,67 @@ export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, com
     });
     scene.add(bridgeGroup);
 
-    // Dynamic Water Mesh
-    const waterGeo = new THREE.PlaneGeometry(14.0, 9.6, 64, 44);
+    // GPU-Accelerated Water Shader (Zero CPU vertex loops, Zero double transmission render pass)
+    const waterGeo = new THREE.PlaneGeometry(14.0, 9.6, 48, 34);
     waterGeo.rotateX(-Math.PI / 2);
-    const waterBaseY = new Float32Array(waterGeo.attributes.position.count);
-    for (let i = 0; i < waterBaseY.length; i++) {
-      waterBaseY[i] = waterGeo.attributes.position.getY(i);
-    }
-    const waterMat = new THREE.MeshPhysicalMaterial({
-      color: '#0e6d74',
-      emissive: '#04272c',
-      emissiveIntensity: 0.35,
-      roughness: 0.16,
-      metalness: 0.12,
-      transmission: 0.32,
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uFan1: { value: 1.0 },
+      uFan2: { value: 0.0 },
+      uBaseColor: { value: new THREE.Color('#0c6973') },
+      uDeepColor: { value: new THREE.Color('#062c38') },
+    };
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: waterUniforms,
       transparent: true,
-      opacity: 0.84,
-      flatShading: false,
+      vertexShader: `
+        uniform float uTime;
+        uniform float uFan1;
+        uniform float uFan2;
+        varying vec2 vUv;
+        varying float vWave;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float base = sin(p.x * 0.75 + uTime * 1.8) * 0.032 + cos(p.z * 0.9 - uTime * 1.4) * 0.024;
+          float d1 = length(p.xz - vec2(-2.4, -1.5));
+          float d2 = length(p.xz - vec2(-2.4, 2.2));
+          float w1 = uFan1 * sin(d1 * 3.8 - uTime * 9.5) * exp(-d1 * 0.36) * 0.11;
+          float w2 = uFan2 * sin(d2 * 3.8 - uTime * 9.5) * exp(-d2 * 0.36) * 0.11;
+          p.y += base + w1 + w2;
+          vWave = base + w1 + w2;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uFan1;
+        uniform float uFan2;
+        uniform vec3 uBaseColor;
+        uniform vec3 uDeepColor;
+        varying vec2 vUv;
+        varying float vWave;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 2.4);
+          vec3 col = mix(uDeepColor, uBaseColor, 0.55 + fresnel * 0.45);
+          float crest = smoothstep(0.045, 0.11, vWave);
+          col = mix(col, vec3(0.75, 0.96, 1.0), crest * 0.6);
+          float d1 = length(vWorldPos.xz - vec2(-2.4, -1.5));
+          float d2 = length(vWorldPos.xz - vec2(-2.4, 2.2));
+          float foam1 = uFan1 * smoothstep(2.2, 0.4, d1) * (0.45 + 0.55 * sin(d1 * 8.0 - uTime * 11.0));
+          float foam2 = uFan2 * smoothstep(2.2, 0.4, d2) * (0.45 + 0.55 * sin(d2 * 8.0 - uTime * 11.0));
+          col = mix(col, vec3(0.84, 0.98, 1.0), clamp((foam1 + foam2) * 0.38, 0.0, 0.65));
+          gl_FragColor = vec4(col, 0.84);
+        }
+      `,
     });
     const waterMesh = new THREE.Mesh(waterGeo, waterMat);
     waterMesh.position.y = 0.05;
-    waterMesh.receiveShadow = true;
     scene.add(waterMesh);
 
     // Helper: Build a detailed 3D Paddlewheel Aerator (Quạt cánh guồng 1-2 HP)
@@ -512,6 +558,7 @@ export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, com
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      if (!visibleRef.current) return;
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
       const { inputs: curIn, evalState: curEval } = stateRef.current;
@@ -526,31 +573,18 @@ export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, com
       }
       controls.update();
 
-      // Dynamic water waves + temperature/pH tinting
-      const wPos = waterGeo.attributes.position as THREE.BufferAttribute;
-      const churn = (curEval.fan1Spinning ? 0.08 * curEval.fan1SpeedRatio : 0) + (curEval.fan2Spinning ? 0.08 : 0);
-      for (let i = 0; i < wPos.count; i++) {
-        const wx = wPos.getX(i);
-        const wz = wPos.getZ(i);
-        const baseWave = Math.sin(wx * 0.7 + t * 1.6) * 0.03 + Math.cos(wz * 0.9 - t * 1.3) * 0.025;
-        const distF1 = Math.hypot(wx + 2.4, wz + 1.5);
-        const distF2 = Math.hypot(wx + 2.4, wz - 2.2);
-        const fanWave =
-          (curEval.fan1Spinning ? Math.sin(distF1 * 3.2 - t * 9.0) * Math.exp(-distF1 * 0.35) * 0.1 * curEval.fan1SpeedRatio : 0) +
-          (curEval.fan2Spinning ? Math.sin(distF2 * 3.2 - t * 9.0) * Math.exp(-distF2 * 0.35) * 0.1 : 0);
-        wPos.setY(i, waterBaseY[i] + baseWave + fanWave + Math.sin(t * 4 + wx) * churn * 0.15);
-      }
-      wPos.needsUpdate = true;
-      waterGeo.computeVertexNormals();
+      // Update GPU Water Shader uniforms (Zero CPU vertex loops)
+      waterUniforms.uTime.value = t;
+      waterUniforms.uFan1.value = curEval.fan1Spinning ? Math.max(0.45, curEval.fan1SpeedRatio) : 0.0;
+      waterUniforms.uFan2.value = curEval.fan2Spinning ? 1.0 : 0.0;
 
-      // Subtle realistic water hue reflecting Temp & pH
       const waterTargetColor = new THREE.Color('#0d6f78');
       if (curIn.temperature > 33) waterTargetColor.set('#2d6b5e');
       else if (curIn.temperature > 31) waterTargetColor.set('#18736c');
       else if (curIn.temperature < 24) waterTargetColor.set('#0c4f7a');
       if (curIn.ph < 7.0) waterTargetColor.lerp(new THREE.Color('#4a6e38'), 0.45);
       else if (curIn.ph > 9.0) waterTargetColor.lerp(new THREE.Color('#1d5285'), 0.45);
-      waterMat.color.lerp(waterTargetColor, 0.05);
+      waterUniforms.uBaseColor.value.lerp(waterTargetColor, 0.05);
 
       // Fan 1 & Fan 2 Rotation + Fault Visuals
       if (curEval.fan1Spinning) {
