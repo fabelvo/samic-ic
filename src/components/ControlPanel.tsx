@@ -38,7 +38,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       <div className="panel-header">
         <h3 className="panel-title">
           <Sliders size={15} color="var(--signal-aqua)" />
-          Điều khiển &amp; Tiêm lỗi
+          Điều khiển
         </h3>
         <div style={{ display: 'flex', gap: 6 }}>
           <button

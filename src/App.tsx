@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Cpu, GitBranch, Volume2, VolumeX, Waves } from 'lucide-react';
+import { Cpu, GitBranch, Waves } from 'lucide-react';
 import { evaluateSamic, type FanFaultCode, type SimInputs } from './engine/samicEngine';
 import { buzzerAudio } from './engine/buzzerAudio';
 import { Pond3DScene } from './components/Pond3DScene';
@@ -36,10 +36,8 @@ const AUTO_SCENARIOS: Partial<SimInputs>[] = [
 export const App: React.FC = () => {
   const [inputs, setInputs] = useState<SimInputs>(DEFAULT_INPUTS);
   const [viewMode, setViewMode] = useState<StudioViewMode>('pond3d');
-  const [soundEnabled, setSoundEnabled] = useState(false);
   const [autoDemo, setAutoDemo] = useState(false);
 
-  // Auto-demo playback loop (only updates when autoDemo is ON — zero idle re-renders!)
   useEffect(() => {
     if (!autoDemo) return;
     let idx = 0;
@@ -53,10 +51,10 @@ export const App: React.FC = () => {
 
   const evalState = useMemo(() => evaluateSamic(inputs, 0), [inputs]);
 
+  // Buzzer is always enabled when Level 2 emergency occurs
   useEffect(() => {
-    buzzerAudio.setEnabled(soundEnabled);
     buzzerAudio.setAlarmActive(evalState.buzzerOn);
-  }, [soundEnabled, evalState.buzzerOn]);
+  }, [evalState.buzzerOn]);
 
   const patchInputs = (patch: Partial<SimInputs>) => {
     setAutoDemo(false);
@@ -111,78 +109,22 @@ export const App: React.FC = () => {
 
   return (
     <div>
-      {/* Slim Sticky Header */}
+      {/* Minimal Clean Header — only SAMIC title */}
       <header className="top-nav">
         <div className="container top-nav-inner">
-          <a href="#top" className="brand-mark">
-            <span className="brand-chip-icon">
-              <Cpu size={18} />
-            </span>
-            <span>
-              SAMIC
-              <span className="brand-sub">Mekong-ICDC 2027 · CTU × Synopsys</span>
-            </span>
-          </a>
+          <h1 className="header-main-title">SAMIC — Vi mạch Quản lý Ao nuôi Tôm</h1>
 
-          <nav className="nav-links" aria-label="Điều hướng chính">
-            <a href="#studio" className="nav-link">Mô phỏng</a>
-            <a href="#tables" className="nav-link">Bảng trạng thái &amp; Q8.8</a>
-          </nav>
-
-          <div className="nav-right">
-            <div className={`live-status-pill level-${evalState.alertLevel}`}>
-              <span className="status-led" />
-              <span>{evalState.primaryBadge}</span>
-              <span>{inputs.temperature.toFixed(1)}°C</span>
-              <span>pH {inputs.ph.toFixed(1)}</span>
-            </div>
-
-            <button
-              type="button"
-              className={`icon-btn ${soundEnabled ? 'active' : ''}`}
-              onClick={() => setSoundEnabled((s) => !s)}
-              title="Bật/tắt còi báo động Mức 2"
-            >
-              {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              <span>{soundEnabled ? 'Còi: Bật' : 'Còi: Tắt'}</span>
-            </button>
+          <div className={`live-status-pill level-${evalState.alertLevel}`}>
+            <span className="status-led" />
+            <span>{evalState.primaryBadge}</span>
+            <span>{inputs.temperature.toFixed(1)}°C</span>
+            <span>pH {inputs.ph.toFixed(1)}</span>
           </div>
         </div>
       </header>
 
-      {/* Ultra-compact Hero Banner + Direct Entry into Studio */}
-      <section id="top" className="hero-compact">
-        <div className="container hero-compact-inner">
-          <div>
-            <h1 className="hero-title-compact">SAMIC — Vi mạch Quản lý Ao nuôi Tôm</h1>
-            <p className="hero-desc-compact">
-              Giám sát Nhiệt độ &amp; pH qua I2C, đo dòng quạt bằng ADC 12-bit nội và bảo vệ vòng kín 2 nhóm quạt nước.
-            </p>
-          </div>
-
-          <div className="hero-chips-compact">
-            <div className="spec-tile-mini">
-              <span className="spec-val">I2C Master</span>
-              <span className="spec-lbl">Nhiệt độ · pH</span>
-            </div>
-            <div className="spec-tile-mini">
-              <span className="spec-val">ADC 12-bit</span>
-              <span className="spec-lbl">Dòng &amp; Áp quạt</span>
-            </div>
-            <div className="spec-tile-mini">
-              <span className="spec-val">S0–S6</span>
-              <span className="spec-lbl">7 trạng thái</span>
-            </div>
-            <div className="spec-tile-mini">
-              <span className="spec-val">F1–F5 · E1</span>
-              <span className="spec-lbl">6 mã sự cố</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Main Unified 3D & 2D Interactive Studio (Single Active Viewport -> 0 Lag!) */}
-      <section id="studio" className="section-block" style={{ paddingTop: 22 }}>
+      {/* Unified 3D & 2D Interactive Studio */}
+      <section id="studio" className="section-block" style={{ paddingTop: 18 }}>
         <div className="container">
           <div className="studio-toolbar">
             <div className="mode-tabs" role="tablist" aria-label="Chế độ hiển thị">
@@ -240,7 +182,7 @@ export const App: React.FC = () => {
         </div>
       </section>
 
-      {/* Compact Tabbed Spec Tables & Live Q8.8 / ADC Inspector */}
+      {/* Interactive Spec Tables & Q8.8 Inspector */}
       <SpecTables
         inputs={inputs}
         evalState={evalState}

@@ -1,22 +1,42 @@
-// Optional Web Audio API industrial piezo alarm synthesizer (muted by default)
+// Always-on loud industrial piezo alarm synthesizer (cannot be muted)
 class BuzzerAudio {
   private ctx: AudioContext | null = null;
   private timer: number | null = null;
-  private enabled = false;
   private active = false;
+  private unlockBound = false;
 
-  public setEnabled(enabled: boolean) {
-    this.enabled = enabled;
-    if (!enabled) {
-      this.stopLoop();
-    } else if (this.active) {
-      this.startLoop();
-    }
+  constructor() {
+    this.bindAutoUnlock();
+  }
+
+  private bindAutoUnlock() {
+    if (this.unlockBound || typeof window === 'undefined') return;
+    this.unlockBound = true;
+    const unlock = () => {
+      try {
+        if (!this.ctx) {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          void this.ctx.resume();
+        }
+        if (this.active && this.timer === null) {
+          this.startLoop();
+        }
+      } catch {
+        // Ignore until gesture succeeds
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
   }
 
   public setAlarmActive(active: boolean) {
     this.active = active;
-    if (active && this.enabled) {
+    if (active) {
       this.startLoop();
     } else {
       this.stopLoop();
@@ -24,32 +44,50 @@ class BuzzerAudio {
   }
 
   private playBeep() {
-    if (!this.enabled || !this.active) return;
+    if (!this.active) return;
     try {
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         this.ctx = new AudioCtx();
       }
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume();
       }
       const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(1480, now);
-      osc.frequency.setValueAtTime(1820, now + 0.14);
 
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.045, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      // Dual-tone loud industrial piezo alarm
+      const master = this.ctx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(0.32, now + 0.025);
+      master.gain.setValueAtTime(0.32, now + 0.34);
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      master.connect(this.ctx.destination);
 
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.3);
+      const osc1 = this.ctx.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(1680, now);
+      osc1.frequency.setValueAtTime(2280, now + 0.17);
+
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(840, now);
+      osc2.frequency.setValueAtTime(1140, now + 0.17);
+
+      const mix2 = this.ctx.createGain();
+      mix2.gain.value = 0.42;
+
+      osc1.connect(master);
+      osc2.connect(mix2);
+      mix2.connect(master);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.44);
+      osc2.stop(now + 0.44);
     } catch {
-      // Ignore browser autoplay restrictions until user gesture
+      // Waiting for first user gesture
     }
   }
 
@@ -58,7 +96,7 @@ class BuzzerAudio {
     this.playBeep();
     this.timer = window.setInterval(() => {
       this.playBeep();
-    }, 950);
+    }, 780);
   }
 
   private stopLoop() {
