@@ -1,59 +1,59 @@
-/* Precision Silicon & Deep Mekong Water Lab — Design Tokens */
+/* Precision Silicon & Deep Mekong Water Lab — Refined v2 Tokens */
 :root {
-  /* Core Surfaces */
-  --bg-abyss: #051017;
-  --bg-surface: #091923;
-  --bg-panel: #0d222f;
-  --bg-panel-elevated: #122d3d;
-  --bg-inset: #06141d;
+  /* Layered Surfaces */
+  --bg-abyss: #040c12;
+  --bg-surface: #07141d;
+  --bg-panel: #0b1c27;
+  --bg-panel-elevated: #112836;
+  --bg-inset: #051119;
 
-  /* Ink / Typography */
-  --ink-primary: #ebf5f8;
-  --ink-secondary: #9ab7c5;
-  --ink-muted: #658494;
-  --ink-inverse: #041016;
+  /* Ink */
+  --ink-primary: #eef7fa;
+  --ink-secondary: #98b8c7;
+  --ink-muted: #5f7f90;
+  --ink-inverse: #030e14;
 
   /* Semantic Signals */
-  --signal-aqua: #1bd6c9;
-  --signal-aqua-dim: rgba(27, 214, 201, 0.14);
-  --signal-aqua-border: rgba(27, 214, 201, 0.36);
+  --signal-aqua: #1ee0d2;
+  --signal-aqua-dim: rgba(30, 224, 210, 0.14);
+  --signal-aqua-border: rgba(30, 224, 210, 0.42);
 
-  --signal-gold: #ebb75a;
-  --signal-gold-dim: rgba(235, 183, 90, 0.15);
-  --signal-gold-border: rgba(235, 183, 90, 0.42);
+  --signal-gold: #f0bc5e;
+  --signal-gold-dim: rgba(240, 188, 94, 0.15);
+  --signal-gold-border: rgba(240, 188, 94, 0.45);
 
-  --signal-crimson: #f4585f;
-  --signal-crimson-dim: rgba(244, 88, 95, 0.16);
-  --signal-crimson-border: rgba(244, 88, 95, 0.46);
+  --signal-crimson: #f65b63;
+  --signal-crimson-dim: rgba(246, 91, 99, 0.16);
+  --signal-crimson-border: rgba(246, 91, 99, 0.5);
 
-  --signal-emerald: #28d186;
-  --signal-emerald-dim: rgba(40, 209, 134, 0.14);
-  --signal-emerald-border: rgba(40, 209, 134, 0.38);
+  --signal-emerald: #2ee08e;
+  --signal-emerald-dim: rgba(46, 224, 142, 0.14);
+  --signal-emerald-border: rgba(46, 224, 142, 0.42);
 
-  --signal-sky: #4ba8f5;
-  --signal-sky-dim: rgba(75, 168, 245, 0.15);
+  --signal-sky: #52b0ff;
+  --signal-sky-dim: rgba(82, 176, 255, 0.14);
 
-  /* Lines & Dividers */
-  --border-subtle: rgba(132, 206, 224, 0.14);
-  --border-medium: rgba(132, 206, 224, 0.25);
-  --border-strong: rgba(132, 206, 224, 0.42);
+  /* Lines */
+  --border-subtle: rgba(138, 214, 232, 0.12);
+  --border-medium: rgba(138, 214, 232, 0.24);
+  --border-strong: rgba(138, 214, 232, 0.44);
 
   /* Typography */
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Radius Scale */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* Radii */
+  --radius-sm: 7px;
+  --radius-md: 11px;
+  --radius-lg: 15px;
   --radius-xl: 18px;
 
   /* Layout */
-  --container-max: 1440px;
-  --header-height: 62px;
+  --container-max: 1460px;
+  --header-height: 58px;
 
-  /* Shadows */
-  --shadow-panel: 0 14px 38px rgba(1, 9, 15, 0.45);
-  --shadow-glow-aqua: 0 0 24px rgba(27, 214, 201, 0.18);
-  --shadow-glow-crimson: 0 0 28px rgba(244, 88, 95, 0.26);
+  /* Depth */
+  --shadow-panel: 0 14px 36px rgba(1, 8, 14, 0.5), inset 0 1px 0 rgba(190, 240, 250, 0.06);
+  --shadow-glow-aqua: 0 0 22px rgba(30, 224, 210, 0.22);
+  --shadow-glow-crimson: 0 0 24px rgba(246, 91, 99, 0.28);
 }

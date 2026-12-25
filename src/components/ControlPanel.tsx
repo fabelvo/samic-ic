@@ -67,13 +67,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             >
               {evalState.primaryBadge}
             </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-secondary)' }}>
-              {evalState.alertLevel === 2
-                ? 'ĐỎ + CÒI (M2)'
-                : evalState.alertLevel === 1
-                ? 'VÀNG (M1)'
-                : 'XANH (OK)'}
-            </span>
+            <div className="beacon-trio" title="Đèn báo Xanh / Vàng / Đỏ">
+              <span className={`beacon-dot ${evalState.ledColor === 'green' ? 'g-on' : ''}`} />
+              <span className={`beacon-dot ${evalState.ledColor === 'yellow' ? 'y-on' : ''}`} />
+              <span className={`beacon-dot ${evalState.ledColor === 'red' ? 'r-on' : ''}`} />
+            </div>
           </div>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-primary)' }}>{evalState.statusTitle}</div>
           <div
