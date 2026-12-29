@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Cpu, GitBranch, Waves } from 'lucide-react';
 import { evaluateSamic, type FanFaultCode, type SimInputs } from './engine/samicEngine';
 import { buzzerAudio } from './engine/buzzerAudio';
-import { Pond3DScene } from './components/Pond3DScene';
+import { SamicPond3D } from './components/SamicPond3D';
 import { Chip3DScene } from './components/Chip3DScene';
 import { Schematic2D } from './components/Schematic2D';
 import { ControlPanel } from './components/ControlPanel';
@@ -118,7 +118,7 @@ export const App: React.FC = () => {
     return <Chip3DScene inputs={inputs} evalState={evalState} embed />;
   }
   if (embedMode === 'pond3d') {
-    return <Pond3DScene inputs={inputs} evalState={evalState} showHud={false} embed />;
+    return <SamicPond3D inputs={inputs} evalState={evalState} active showHud={false} embed />;
   }
 
   return (
@@ -188,7 +188,9 @@ export const App: React.FC = () => {
             />
 
             <div className="viewport-main">
-              {viewMode === 'pond3d' && <Pond3DScene inputs={inputs} evalState={evalState} />}
+              <div style={{ display: viewMode === 'pond3d' ? 'block' : 'none' }}>
+                <SamicPond3D inputs={inputs} evalState={evalState} active={viewMode === 'pond3d'} />
+              </div>
               {viewMode === 'chip3d' && <Chip3DScene inputs={inputs} evalState={evalState} />}
               {viewMode === 'schematic2d' && <Schematic2D inputs={inputs} evalState={evalState} />}
             </div>
