@@ -38,6 +38,13 @@ export const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<StudioViewMode>('pond3d');
   const [autoDemo, setAutoDemo] = useState(false);
 
+  // Clean Embed Mode for Canva (?embed=chip3d or ?embed=pond3d)
+  const embedMode = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const p = new URLSearchParams(window.location.search).get('embed');
+    return p === 'chip3d' || p === 'pond3d' ? p : null;
+  }, []);
+
   useEffect(() => {
     if (!autoDemo) return;
     let idx = 0;
@@ -106,6 +113,13 @@ export const App: React.FC = () => {
       }));
     }
   };
+
+  if (embedMode === 'chip3d') {
+    return <Chip3DScene inputs={inputs} evalState={evalState} embed />;
+  }
+  if (embedMode === 'pond3d') {
+    return <Pond3DScene inputs={inputs} evalState={evalState} showHud={false} embed />;
+  }
 
   return (
     <div>

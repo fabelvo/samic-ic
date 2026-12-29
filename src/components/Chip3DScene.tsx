@@ -2,11 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { Camera, Download, Maximize2, Minimize2 } from 'lucide-react';
 import type { SimEvaluation, SimInputs } from '../engine/samicEngine';
 import { useInViewport } from '../hooks/useInViewport';
 import { useFullscreen } from '../hooks/useFullscreen';
@@ -15,6 +12,7 @@ interface Chip3DSceneProps {
   inputs: SimInputs;
   evalState: SimEvaluation;
   compact?: boolean;
+  embed?: boolean;
 }
 
 interface DieBlockInfo {
@@ -107,10 +105,10 @@ function createPcbTexture(): THREE.CanvasTexture {
   c.width = 1024;
   c.height = 1024;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#052422';
+  ctx.fillStyle = '#072422';
   ctx.fillRect(0, 0, 1024, 1024);
 
-  ctx.strokeStyle = 'rgba(30, 224, 210, 0.07)';
+  ctx.strokeStyle = 'rgba(30, 224, 210, 0.06)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 1024; i += 32) {
     ctx.beginPath();
@@ -123,7 +121,7 @@ function createPcbTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  ctx.strokeStyle = '#126459';
+  ctx.strokeStyle = '#125e54';
   ctx.lineWidth = 4;
   for (let i = 0; i < 12; i++) {
     const offset = 314 + i * 36;
@@ -152,7 +150,7 @@ function createPcbTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  ctx.fillStyle = '#f0c15a';
+  ctx.fillStyle = '#d9ae4e';
   for (let i = 0; i < 12; i++) {
     const offset = 314 + i * 36;
     [
@@ -164,24 +162,24 @@ function createPcbTexture(): THREE.CanvasTexture {
       ctx.beginPath();
       ctx.arc(vx, vy, 7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#052422';
+      ctx.fillStyle = '#072422';
       ctx.beginPath();
       ctx.arc(vx, vy, 3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f0c15a';
+      ctx.fillStyle = '#d9ae4e';
     });
   }
 
-  ctx.strokeStyle = 'rgba(235, 245, 248, 0.5)';
+  ctx.strokeStyle = 'rgba(235, 245, 248, 0.42)';
   ctx.lineWidth = 3;
   ctx.strokeRect(22, 22, 980, 980);
   ctx.fillStyle = 'rgba(235, 245, 248, 0.85)';
   ctx.font = 'bold 26px "JetBrains Mono", monospace';
   ctx.fillText('SAMIC-EVB v2.0', 48, 66);
   ctx.font = '600 18px "JetBrains Mono", monospace';
-  ctx.fillStyle = 'rgba(240, 188, 94, 0.9)';
+  ctx.fillStyle = 'rgba(240, 188, 94, 0.85)';
   ctx.fillText('CTU x SYNOPSYS · MEKONG-ICDC 2027', 580, 986);
-  ctx.fillStyle = 'rgba(30, 224, 210, 0.9)';
+  ctx.fillStyle = 'rgba(30, 224, 210, 0.85)';
   ctx.fillText('J1: I2C (SDA/SCL)', 48, 986);
   ctx.fillText('XTAL 10MHz', 810, 196);
 
@@ -190,9 +188,36 @@ function createPcbTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, compact = false }) => {
+function createMatteWaferTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#0a1822';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = 'rgba(130, 185, 205, 0.12)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 512; i += 16) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, compact = false, embed = false }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const isVisible = useInViewport(containerRef);
   const visibleRef = useRef(true);
   const stateRef = useRef({ inputs, evalState });
@@ -213,38 +238,82 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     lidOpenRef.current = lidOpen;
   }, [lidOpen]);
 
+  // Export clean 3D model as .GLB for Canva / PowerPoint / Blender
+  const handleExportGlb = () => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const exporter = new GLTFExporter();
+    exporter.parse(
+      scene,
+      (result) => {
+        if (result instanceof ArrayBuffer) {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = lidOpenRef.current ? 'SAMIC_Chip_3D_OpenDie.glb' : 'SAMIC_Chip_3D_Package.glb';
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      },
+      (err) => console.error('GLB export error:', err),
+      { binary: true }
+    );
+  };
+
+  // Capture crisp transparent-background PNG snapshot for Canva slides
+  const handleCapturePng = () => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) return;
+    const prevBg = scene.background;
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(scene, camera);
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+    scene.background = prevBg;
+    renderer.render(scene, camera);
+
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = lidOpenRef.current ? 'SAMIC_Chip_3D_OpenDie.png' : 'SAMIC_Chip_3D_Package.png';
+    a.click();
+  };
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#030b11');
+    scene.background = new THREE.Color('#061119');
+    sceneRef.current = scene;
 
     const width = Math.max(1, el.clientWidth);
     const height = Math.max(1, el.clientHeight);
     const camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 100);
     camera.position.set(compact ? 6.4 : 5.8, compact ? 6.0 : 5.4, compact ? 7.4 : 6.6);
+    cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 0.98;
     el.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
 
-    // Baked Studio HDRI Environment for realistic metallic pins, gold bond wires & silicon sheen
+    // Subtle soft studio reflection (low intensity -> NO harsh glare!)
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.28;
     pmrem.dispose();
-
-    // Post-Processing Pipeline: Selective HDR Bloom
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.58, 0.48, 0.82);
-    composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -254,25 +323,22 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
     controls.target.set(0, compact ? -0.35 : -0.1, 0);
 
-    // Semiconductor Studio Lighting
-    scene.add(new THREE.AmbientLight('#85c8d8', 0.55));
-    const keyLight = new THREE.DirectionalLight('#fff5e0', 1.5);
-    keyLight.position.set(7, 12, 6);
+    // Balanced Matte-Friendly Lighting (clear readability, zero blowout!)
+    scene.add(new THREE.AmbientLight('#b8dce6', 0.65));
+    const keyLight = new THREE.DirectionalLight('#fff8eb', 1.05);
+    keyLight.position.set(6, 11, 6);
     scene.add(keyLight);
-    const aquaRim = new THREE.PointLight('#1ee0d2', 1.6, 20);
-    aquaRim.position.set(-5.5, 4.5, -4.5);
-    scene.add(aquaRim);
-    const goldRim = new THREE.PointLight('#f0bc5e', 1.3, 18);
-    goldRim.position.set(5.5, 3.5, -5.5);
-    scene.add(goldRim);
+    const fillLight = new THREE.DirectionalLight('#8ecae6', 0.45);
+    fillLight.position.set(-6, 6, -5);
+    scene.add(fillLight);
 
     // Evaluation PCB Carrier Board
     const pcbTopMat = new THREE.MeshStandardMaterial({
       map: createPcbTexture(),
-      roughness: 0.36,
-      metalness: 0.35,
+      roughness: 0.62,
+      metalness: 0.14,
     });
-    const pcbSideMat = new THREE.MeshStandardMaterial({ color: '#041c1b', roughness: 0.55 });
+    const pcbSideMat = new THREE.MeshStandardMaterial({ color: '#051f1e', roughness: 0.72 });
     const pcb = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.24, 10.2), [
       pcbSideMat,
       pcbSideMat,
@@ -284,9 +350,9 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     pcb.position.y = -0.35;
     scene.add(pcb);
 
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#f5c75c', metalness: 0.96, roughness: 0.14 });
-    const silverMat = new THREE.MeshStandardMaterial({ color: '#e2eff5', metalness: 0.95, roughness: 0.16 });
-    const ceramicMat = new THREE.MeshStandardMaterial({ color: '#bd935c', roughness: 0.42, metalness: 0.12 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#d8ab4a', metalness: 0.72, roughness: 0.34 });
+    const silverMat = new THREE.MeshStandardMaterial({ color: '#b8cad4', metalness: 0.75, roughness: 0.32 });
+    const ceramicMat = new THREE.MeshStandardMaterial({ color: '#ad8553', roughness: 0.55, metalness: 0.08 });
 
     [
       [-4.6, -4.6],
@@ -329,7 +395,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     // 4-Pin Gold I2C Header
     const hdrBase = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.22, 0.3),
-      new THREE.MeshStandardMaterial({ color: '#141c24', roughness: 0.45 })
+      new THREE.MeshStandardMaterial({ color: '#141c24', roughness: 0.65 })
     );
     hdrBase.position.set(-3.4, -0.12, 4.15);
     scene.add(hdrBase);
@@ -339,10 +405,10 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       scene.add(pin);
     }
 
-    // 3 Live HDR Blooming SMD Status LEDs on EVB
-    const pcbLedG = new THREE.MeshStandardMaterial({ color: '#153d29', emissive: '#2ee08e', emissiveIntensity: 2.5 });
-    const pcbLedY = new THREE.MeshStandardMaterial({ color: '#453513', emissive: '#f0bc5e', emissiveIntensity: 0.08 });
-    const pcbLedR = new THREE.MeshStandardMaterial({ color: '#471518', emissive: '#f65b63', emissiveIntensity: 0.08 });
+    // 3 Crisp SMD Status LEDs on EVB
+    const pcbLedG = new THREE.MeshStandardMaterial({ color: '#153d29', emissive: '#2ee08e', emissiveIntensity: 0.9 });
+    const pcbLedY = new THREE.MeshStandardMaterial({ color: '#453513', emissive: '#f0bc5e', emissiveIntensity: 0.05 });
+    const pcbLedR = new THREE.MeshStandardMaterial({ color: '#471518', emissive: '#f65b63', emissiveIntensity: 0.05 });
     [pcbLedG, pcbLedY, pcbLedR].forEach((m, idx) => {
       const led = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.18), m);
       led.position.set(2.85 + idx * 0.48, -0.16, 4.15);
@@ -352,66 +418,20 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     // Lower QFP-48 Matte Epoxy Package Base
     const pkgBase = new THREE.Mesh(
       new THREE.BoxGeometry(5.2, 0.36, 5.2),
-      new THREE.MeshStandardMaterial({ color: '#101820', roughness: 0.48, metalness: 0.3 })
+      new THREE.MeshStandardMaterial({ color: '#151f28', roughness: 0.72, metalness: 0.12 })
     );
     pkgBase.position.y = 0.0;
     scene.add(pkgBase);
 
-    // Custom GLSL Thin-Film Iridescent Silicon Wafer Shader (Diffraction Lithography Sheen!)
-    const waferUniforms = { uTime: { value: 0 } };
-    const waferShaderMat = new THREE.ShaderMaterial({
-      uniforms: waferUniforms,
-      vertexShader: `
-        varying vec2 vUv;
-        varying vec3 vWorldPos;
-        varying vec3 vNormal;
-        void main() {
-          vUv = uv;
-          vNormal = normalize(mat3(modelMatrix) * normal);
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vWorldPos;
-        varying vec3 vNormal;
-        void main() {
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          float ndotv = clamp(dot(vNormal, V), 0.0, 1.0);
-          // Thin-film iridescent silicon interference rainbow
-          float phase = (1.0 - ndotv) * 6.5 + (vUv.x + vUv.y) * 2.4 + uTime * 0.35;
-          vec3 irid = 0.5 + 0.5 * cos(phase + vec3(0.0, 2.094, 4.188));
-          // Fine lithography cell grid
-          vec2 g = abs(fract(vUv * vec2(34.0, 28.0) - 0.5) - 0.5) / fwidth(vUv * vec2(34.0, 28.0));
-          float grid = 1.0 - min(min(g.x, g.y), 1.0);
-          vec3 silicon = vec3(0.05, 0.14, 0.21);
-          vec3 col = mix(silicon, irid * vec3(0.28, 0.72, 0.85), 0.34);
-          col += vec3(0.18, 0.88, 0.84) * grid * 0.28;
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-    const dieSubstrate = new THREE.Mesh(new THREE.BoxGeometry(4.14, 0.14, 3.36), waferShaderMat);
+    // Clean Matte Silicon Die Substrate (No glaring iridescent shader!)
+    const dieSubstrate = new THREE.Mesh(
+      new THREE.BoxGeometry(4.14, 0.14, 3.36),
+      new THREE.MeshStandardMaterial({ map: createMatteWaferTexture(), roughness: 0.65, metalness: 0.22 })
+    );
     dieSubstrate.position.y = 0.24;
     scene.add(dieSubstrate);
 
-    // Subtle Holographic Die Perimeter Glow Frame
-    const frameGlowMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#1ee0d2').multiplyScalar(1.4),
-      transparent: true,
-      opacity: 0.55,
-    });
-    const frameEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(4.2, 0.16, 3.42)),
-      frameGlowMat
-    );
-    frameEdges.position.y = 0.25;
-    scene.add(frameEdges);
-
-    // 48 Gull-Wing Metallic Leads + Golden ENIG Landing Pads
+    // 48 Gull-Wing Metallic Leads + ENIG Landing Pads
     const pinCountPerSide = 12;
     const pinSpacing = 0.36;
     const pinOffset = ((pinCountPerSide - 1) * pinSpacing) / 2;
@@ -441,10 +461,10 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       for (let i = 0; i < 8; i++) {
         const u = (i - 3.5) * 0.46;
         const p0 = new THREE.Vector3(u * 0.78, 0.32, 1.56);
-        const p1 = new THREE.Vector3(u * 0.88, 0.68, 1.98);
+        const p1 = new THREE.Vector3(u * 0.88, 0.64, 1.98);
         const p2 = new THREE.Vector3(u, 0.2, 2.45);
         const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
-        const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.015, 5, false), goldMat);
+        const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.014, 5, false), goldMat);
         const wrap = new THREE.Group();
         wrap.add(wire);
         wrap.rotation.y = (side * Math.PI) / 2;
@@ -452,25 +472,25 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       }
     }
 
-    // 8 Interactive High-DPI 3D Silicon IP Blocks
+    // 8 Interactive High-Contrast Matte 3D Silicon IP Blocks (Razor-sharp text!)
     const blockMeshes: { info: DieBlockInfo; mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial }[] = [];
     const makeLabelCanvas = (title: string, sub: string, hex: string) => {
       const c = document.createElement('canvas');
       c.width = 512;
       c.height = 256;
       const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#061520';
+      ctx.fillStyle = '#081824';
       ctx.fillRect(0, 0, 512, 256);
       ctx.strokeStyle = hex;
       ctx.lineWidth = 10;
       ctx.strokeRect(8, 8, 496, 240);
-      ctx.fillStyle = '#eef7fa';
-      ctx.font = 'bold 44px "Be Vietnam Pro", sans-serif';
+      ctx.fillStyle = '#f2f9fc';
+      ctx.font = 'bold 46px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(title, 256, 104);
+      ctx.fillText(title, 256, 102);
       ctx.fillStyle = hex;
-      ctx.font = '600 26px "JetBrains Mono", monospace';
+      ctx.font = '600 28px "JetBrains Mono", monospace';
       ctx.fillText(sub, 256, 168);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -482,16 +502,14 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       const sideMat = new THREE.MeshStandardMaterial({
         color: info.color,
         emissive: info.color,
-        emissiveIntensity: 0.45,
-        roughness: 0.24,
-        metalness: 0.78,
+        emissiveIntensity: 0.14,
+        roughness: 0.55,
+        metalness: 0.25,
       });
       const topMat = new THREE.MeshStandardMaterial({
         map: tex,
-        emissive: info.color,
-        emissiveIntensity: 0.16,
-        roughness: 0.2,
-        metalness: 0.4,
+        roughness: 0.68,
+        metalness: 0.05,
       });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(info.size[0], 0.16, info.size[1]), [
         sideMat,
@@ -507,7 +525,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       blockMeshes.push({ info, mesh, mat: sideMat });
     });
 
-    // High-Energy Blooming Interconnect Data Photons
+    // Clean Interconnect Signal Traces & Subtle Pulses
     const traceDefs = [
       { from: [-1.15, -0.95], to: [0.0, 0.92], color: '#1ee0d2', id: 'i2c_fsm' },
       { from: [0.2, -0.95], to: [0.78, 0.0], color: '#f0bc5e', id: 'adc_safe' },
@@ -520,31 +538,28 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
 
     const tracePulses = traceDefs.map((tr) => {
       const p0 = new THREE.Vector3(tr.from[0], 0.49, tr.from[1]);
-      const p1 = new THREE.Vector3((tr.from[0] + tr.to[0]) / 2, 0.62, (tr.from[1] + tr.to[1]) / 2);
+      const p1 = new THREE.Vector3((tr.from[0] + tr.to[0]) / 2, 0.58, (tr.from[1] + tr.to[1]) / 2);
       const p2 = new THREE.Vector3(tr.to[0], 0.49, tr.to[1]);
       const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
       scene.add(
         new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 16, 0.02, 6, false),
-          new THREE.MeshBasicMaterial({ color: tr.color, transparent: true, opacity: 0.48 })
+          new THREE.TubeGeometry(curve, 14, 0.016, 6, false),
+          new THREE.MeshBasicMaterial({ color: tr.color, transparent: true, opacity: 0.42 })
         )
       );
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.075, 10, 10),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(tr.color).multiplyScalar(2.2) })
-      );
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: tr.color }));
       scene.add(dot);
       return { ...tr, curve, dot };
     });
 
-    // Laser-Etched Exploded Epoxy Lid
+    // Removable Laser-Etched Epoxy Lid (Completely hidden when lidOpen === true!)
     const lidCanvas = document.createElement('canvas');
     lidCanvas.width = 512;
     lidCanvas.height = 512;
     const lctx = lidCanvas.getContext('2d')!;
-    lctx.fillStyle = '#121c24';
+    lctx.fillStyle = '#151f28';
     lctx.fillRect(0, 0, 512, 512);
-    lctx.strokeStyle = 'rgba(30,224,210,0.55)';
+    lctx.strokeStyle = 'rgba(30,224,210,0.48)';
     lctx.lineWidth = 4;
     lctx.strokeRect(20, 20, 472, 472);
     lctx.fillStyle = '#1ee0d2';
@@ -561,26 +576,14 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     lctx.fillStyle = '#f0bc5e';
     lctx.font = '600 20px "JetBrains Mono", monospace';
     lctx.fillText('I2C · ADC-12B · SAFETY FSM', 256, 315);
-    lctx.fillStyle = '#5f7f90';
+    lctx.fillStyle = '#6c8b9c';
     lctx.font = '600 18px "JetBrains Mono", monospace';
     lctx.fillText('MEKONG-ICDC 2027 · CTU × SYNOPSYS', 256, 434);
 
     const lidTex = new THREE.CanvasTexture(lidCanvas);
     lidTex.colorSpace = THREE.SRGBColorSpace;
-    const lidSideMat = new THREE.MeshStandardMaterial({
-      color: '#17232d',
-      roughness: 0.36,
-      metalness: 0.35,
-      transparent: true,
-      opacity: 0.96,
-    });
-    const lidTopMat = new THREE.MeshStandardMaterial({
-      map: lidTex,
-      roughness: 0.32,
-      metalness: 0.36,
-      transparent: true,
-      opacity: 0.96,
-    });
+    const lidSideMat = new THREE.MeshStandardMaterial({ color: '#17232d', roughness: 0.68, metalness: 0.14 });
+    const lidTopMat = new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.62, metalness: 0.12 });
     const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(5.16, 0.32, 5.16), [
       lidSideMat,
       lidSideMat,
@@ -590,11 +593,13 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       lidSideMat,
     ]);
     lidMesh.position.y = 0.42;
+    lidMesh.visible = !lidOpenRef.current;
     scene.add(lidMesh);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const handleClick = (e: MouseEvent) => {
+      if (!lidOpenRef.current) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -617,48 +622,40 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       const t = clock.elapsedTime;
       const { evalState: curEval } = stateRef.current;
 
-      waferUniforms.uTime.value = t;
       controls.update();
 
-      const targetLidY = lidOpenRef.current ? 2.6 : 0.42;
-      const targetLidOpacity = lidOpenRef.current ? 0.18 : 0.98;
-      lidMesh.position.y += (targetLidY - lidMesh.position.y) * 0.08;
-      lidSideMat.opacity += (targetLidOpacity - lidSideMat.opacity) * 0.08;
-      lidTopMat.opacity += (targetLidOpacity - lidTopMat.opacity) * 0.08;
+      // When open -> hide epoxy lid completely! When closed -> show cleanly on package
+      lidMesh.visible = !lidOpenRef.current;
 
-      pcbLedG.emissiveIntensity = curEval.ledColor === 'green' ? 3.0 : 0.06;
-      pcbLedY.emissiveIntensity = curEval.ledColor === 'yellow' ? 2.8 + Math.sin(t * 6) * 0.6 : 0.06;
-      pcbLedR.emissiveIntensity = curEval.ledColor === 'red' ? 3.5 + Math.sin(t * 14) * 1.4 : 0.06;
-
-      frameGlowMat.color
-        .set(curEval.alertLevel === 2 ? '#f65b63' : curEval.alertLevel === 1 ? '#f0bc5e' : '#1ee0d2')
-        .multiplyScalar(1.4);
+      pcbLedG.emissiveIntensity = curEval.ledColor === 'green' ? 1.0 : 0.04;
+      pcbLedY.emissiveIntensity = curEval.ledColor === 'yellow' ? 0.95 : 0.04;
+      pcbLedR.emissiveIntensity = curEval.ledColor === 'red' ? 1.1 : 0.04;
 
       blockMeshes.forEach(({ info, mat }) => {
-        let boost = 0.35;
-        if (info.id === 'i2c') boost = curEval.i2cAck ? 0.65 : 1.6 + Math.sin(t * 14) * 0.6;
-        if (info.id === 'adc') boost = curEval.adc12Current > 100 ? 0.9 : 0.3;
-        if (info.id === 'vdet') boost = curEval.voltageLogic === 1 ? 0.9 : 0.25;
-        if (info.id === 'safety') boost = curEval.activeFaultCode !== 'NONE' ? 1.8 + Math.sin(t * 14) * 0.7 : 0.45;
-        if (info.id === 'fsm') boost = 0.75 + Math.sin(t * 4) * 0.18;
-        if (info.id === 'driver') boost = curEval.fan1RelayOut || curEval.fan2RelayOut ? 1.05 : 0.3;
-        if (info.id === 'alarm') boost = curEval.alertLevel === 2 ? 1.9 + Math.sin(t * 14) * 0.7 : curEval.alertLevel === 1 ? 1.0 : 0.3;
+        let boost = 0.1;
+        if (info.id === 'i2c') boost = curEval.i2cAck ? 0.2 : 0.55;
+        if (info.id === 'adc') boost = curEval.adc12Current > 100 ? 0.28 : 0.08;
+        if (info.id === 'vdet') boost = curEval.voltageLogic === 1 ? 0.28 : 0.08;
+        if (info.id === 'safety') boost = curEval.activeFaultCode !== 'NONE' ? 0.6 : 0.14;
+        if (info.id === 'fsm') boost = 0.24;
+        if (info.id === 'driver') boost = curEval.fan1RelayOut || curEval.fan2RelayOut ? 0.32 : 0.1;
+        if (info.id === 'alarm') boost = curEval.alertLevel === 2 ? 0.65 : curEval.alertLevel === 1 ? 0.35 : 0.1;
         mat.emissiveIntensity = boost;
       });
 
       tracePulses.forEach((tr, idx) => {
-        tr.dot.position.copy(tr.curve.getPoint((t * 0.8 + idx * 0.17) % 1));
+        tr.dot.position.copy(tr.curve.getPoint((t * 0.72 + idx * 0.17) % 1));
         if (tr.id === 'i2c_fsm') {
-          (tr.dot.material as THREE.MeshBasicMaterial).color.set(curEval.i2cAck ? '#1ee0d2' : '#f65b63').multiplyScalar(2.2);
+          (tr.dot.material as THREE.MeshBasicMaterial).color.set(curEval.i2cAck ? '#1ee0d2' : '#f65b63');
         }
         if (tr.id === 'fsm_alm') {
-          (tr.dot.material as THREE.MeshBasicMaterial).color
-            .set(curEval.alertLevel === 2 ? '#f65b63' : curEval.alertLevel === 1 ? '#f0bc5e' : '#2ee08e')
-            .multiplyScalar(2.2);
+          (tr.dot.material as THREE.MeshBasicMaterial).color.set(
+            curEval.alertLevel === 2 ? '#f65b63' : curEval.alertLevel === 1 ? '#f0bc5e' : '#2ee08e'
+          );
         }
       });
 
-      composer.render();
+      renderer.render(scene, camera);
     };
     animate();
 
@@ -670,8 +667,6 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      composer.setSize(w, h);
-      bloomPass.setSize(w, h);
     };
     const ro = new ResizeObserver(onResize);
     ro.observe(el);
@@ -682,7 +677,6 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       renderer.domElement.removeEventListener('click', handleClick);
       controls.dispose();
       envTex.dispose();
-      composer.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === el) {
         el.removeChild(renderer.domElement);
@@ -691,64 +685,83 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
   }, [compact]);
 
   return (
-    <div ref={stageRef} className={`canvas-stage ${compact ? 'canvas-stage-compact' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}>
+    <div
+      ref={stageRef}
+      className={`canvas-stage ${compact ? 'canvas-stage-compact' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}
+      style={embed ? { height: '100vh', borderRadius: 0, border: 'none' } : undefined}
+    >
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
       <div className="camera-bar">
         <button type="button" className={`cam-btn ${lidOpen ? 'active' : ''}`} onClick={() => setLidOpen((v) => !v)}>
           {lidOpen ? 'Đóng nắp Epoxy' : 'Mở nắp xem Die'}
         </button>
-        <span className="cam-btn" style={{ cursor: 'default' }}>
-          Nhấp khối trên Die · Kéo xoay 3D
-        </span>
+        {!embed && (
+          <>
+            <button type="button" className="cam-btn" onClick={handleExportGlb} title="Tải file mô hình 3D .GLB để nhúng vào Canva / PowerPoint">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Download size={12} /> Tải 3D (.GLB)
+              </span>
+            </button>
+            <button type="button" className="cam-btn" onClick={handleCapturePng} title="Chụp ảnh PNG nền trong suốt dán vào Canva">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Camera size={12} /> Chụp PNG
+              </span>
+            </button>
+          </>
+        )}
       </div>
 
-      <button type="button" className="fullscreen-btn" onClick={() => void toggleFullscreen()}>
-        {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-        {isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
-      </button>
+      {!embed && (
+        <button type="button" className="fullscreen-btn" onClick={() => void toggleFullscreen()}>
+          {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          {isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
+        </button>
+      )}
 
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 10,
-          left: 10,
-          right: 10,
-          zIndex: 10,
-          background: 'rgba(4, 14, 20, 0.93)',
-          border: '1px solid var(--border-medium)',
-          borderRadius: 10,
-          padding: compact ? '7px 11px' : '9px 13px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-        }}
-      >
-        <div style={{ minWidth: 180, flex: '1 1 260px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: compact ? 0 : 2 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 2, background: selectedBlock.color, display: 'inline-block' }} />
-            <strong style={{ fontSize: 13 }}>{selectedBlock.name}</strong>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-muted)' }}>{selectedBlock.enName}</span>
+      {!embed && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 10,
+            left: 10,
+            right: 10,
+            zIndex: 10,
+            background: 'rgba(4, 14, 20, 0.93)',
+            border: '1px solid var(--border-medium)',
+            borderRadius: 10,
+            padding: compact ? '7px 11px' : '9px 13px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div style={{ minWidth: 180, flex: '1 1 260px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: compact ? 0 : 2 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: selectedBlock.color, display: 'inline-block' }} />
+              <strong style={{ fontSize: 13 }}>{selectedBlock.name}</strong>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-muted)' }}>{selectedBlock.enName}</span>
+            </div>
+            {!compact && <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{selectedBlock.desc}</div>}
           </div>
-          {!compact && <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>{selectedBlock.desc}</div>}
-        </div>
-        <div style={{ display: 'flex', gap: 14, fontFamily: 'var(--font-mono)', fontSize: 12 }}>
-          <div>
-            <div style={{ color: 'var(--ink-muted)', fontSize: 10 }}>Q8.8 T / pH</div>
-            <div style={{ color: 'var(--signal-aqua)' }}>
-              {evalState.tempQ88.hex} · {evalState.phQ88.hex}
+          <div style={{ display: 'flex', gap: 14, fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+            <div>
+              <div style={{ color: 'var(--ink-muted)', fontSize: 10 }}>Q8.8 T / pH</div>
+              <div style={{ color: 'var(--signal-aqua)' }}>
+                {evalState.tempQ88.hex} · {evalState.phQ88.hex}
+              </div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--ink-muted)', fontSize: 10 }}>ADC12 / V</div>
+              <div style={{ color: 'var(--signal-gold)' }}>
+                0x{evalState.adc12Current.toString(16).toUpperCase().padStart(3, '0')} · V={evalState.voltageLogic}
+              </div>
             </div>
           </div>
-          <div>
-            <div style={{ color: 'var(--ink-muted)', fontSize: 10 }}>ADC12 / V</div>
-            <div style={{ color: 'var(--signal-gold)' }}>
-              0x{evalState.adc12Current.toString(16).toUpperCase().padStart(3, '0')} · V={evalState.voltageLogic}
-            </div>
-          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

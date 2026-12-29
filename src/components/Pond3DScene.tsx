@@ -16,6 +16,7 @@ interface Pond3DSceneProps {
   evalState: SimEvaluation;
   compact?: boolean;
   showHud?: boolean;
+  embed?: boolean;
 }
 
 type CamPreset = 'overview' | 'fans' | 'buoy' | 'cabinet';
@@ -59,7 +60,7 @@ function createSolarTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, compact = false, showHud = true }) => {
+export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, compact = false, showHud = true, embed = false }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isVisible = useInViewport(containerRef);
@@ -1105,7 +1106,11 @@ export const Pond3DScene: React.FC<Pond3DSceneProps> = ({ inputs, evalState, com
   }, []);
 
   return (
-    <div ref={stageRef} className={`canvas-stage ${compact ? 'canvas-stage-compact' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}>
+    <div
+      ref={stageRef}
+      className={`canvas-stage ${compact ? 'canvas-stage-compact' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}
+      style={embed ? { height: '100vh', borderRadius: 0, border: 'none' } : undefined}
+    >
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
       <div className="camera-bar">
