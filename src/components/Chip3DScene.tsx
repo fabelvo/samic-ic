@@ -446,32 +446,54 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
       blockMeshes.push({ info, mesh, mat: sideMat });
     });
 
-    // Interconnect Signal Traces matching Figure 1 arrows
-    const traceDefs = [
-      { from: [-0.08, -1.04], to: [0.08, -1.04], color: '#fb7185', id: 'i2c_safety' },
-      { from: [-1.02, -0.65], to: [-1.02, -0.53], color: '#38bdf8', id: 'i2c_filter' },
-      { from: [-0.08, -0.14], to: [0.08, -0.14], color: '#60a5fa', id: 'filter_fsm' },
-      { from: [-1.02, 0.37], to: [-1.02, 0.25], color: '#818cf8', id: 'reg_filter' },
-      { from: [-0.08, 0.76], to: [0.08, 0.76], color: '#818cf8', id: 'reg_timer' },
-      { from: [-0.25, 0.45], to: [0.35, 0.12], color: '#818cf8', id: 'reg_fsm' },
-      { from: [1.02, 0.37], to: [1.02, 0.25], color: '#14b8a6', id: 'timer_fsm' },
-      { from: [1.02, -0.65], to: [1.02, -0.53], color: '#f43f5e', id: 'safety_fsm' },
+    // Small clean directional arrows between the 6 RTL blocks (matching Figure 1)
+    const arrowDefs = [
+      { from: [-0.14, -1.04], to: [0.14, -1.04], color: '#fb7185', id: 'i2c_safety', bi: false }, // 3.1 -> 3.6
+      { from: [-1.02, -0.68], to: [-1.02, -0.50], color: '#38bdf8', id: 'i2c_filter', bi: false }, // 3.1 -> 3.2
+      { from: [-0.14, -0.14], to: [0.14, -0.14], color: '#60a5fa', id: 'filter_fsm', bi: false }, // 3.2 -> 3.5
+      { from: [-1.02, 0.40], to: [-1.02, 0.22], color: '#818cf8', id: 'reg_filter', bi: false }, // 3.3 -> 3.2
+      { from: [-0.14, 0.76], to: [0.14, 0.76], color: '#818cf8', id: 'reg_timer', bi: false }, // 3.3 -> 3.4
+      { from: [-0.14, 0.40], to: [0.14, 0.22], color: '#818cf8', id: 'reg_fsm', bi: false }, // 3.3 -> 3.5
+      { from: [1.02, 0.40], to: [1.02, 0.22], color: '#14b8a6', id: 'timer_fsm', bi: false }, // 3.4 -> 3.5
+      { from: [1.02, -0.68], to: [1.02, -0.50], color: '#f43f5e', id: 'safety_fsm', bi: true }, // 3.6 <-> 3.5
     ];
 
-    const tracePulses = traceDefs.map((tr) => {
-      const p0 = new THREE.Vector3(tr.from[0], 0.52, tr.from[1]);
-      const p1 = new THREE.Vector3((tr.from[0] + tr.to[0]) / 2, 0.62, (tr.from[1] + tr.to[1]) / 2);
-      const p2 = new THREE.Vector3(tr.to[0], 0.52, tr.to[1]);
-      const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
-      scene.add(
-        new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 12, 0.017, 6, false),
-          new THREE.MeshBasicMaterial({ color: tr.color, transparent: true, opacity: 0.5 })
-        )
-      );
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), new THREE.MeshBasicMaterial({ color: tr.color }));
-      scene.add(dot);
-      return { ...tr, curve, dot };
+    const arrowItems = arrowDefs.map((ar) => {
+      const mat = new THREE.MeshBasicMaterial({ color: ar.color });
+      const group = new THREE.Group();
+      const dx = ar.to[0] - ar.from[0];
+      const dz = ar.to[1] - ar.from[1];
+      const len = Math.hypot(dx, dz);
+      const angle = Math.atan2(dx, dz); // +Z local points from 'from' to 'to'
+
+      const headLen = 0.085;
+      const headRad = 0.055;
+      const shaftLen = Math.max(0.02, len - (ar.bi ? headLen * 2 : headLen));
+
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.014, shaftLen), mat);
+      shaft.position.z = ar.bi ? 0 : -headLen / 2;
+      group.add(shaft);
+
+      // Forward arrowhead at +len/2
+      const headFwd = new THREE.Mesh(new THREE.ConeGeometry(headRad, headLen, 3), mat);
+      headFwd.rotation.x = Math.PI / 2;
+      headFwd.scale.set(1, 1, 0.25);
+      headFwd.position.z = len / 2 - headLen / 2;
+      group.add(headFwd);
+
+      // Reverse arrowhead for bidirectional link (3.6 <-> 3.5)
+      if (ar.bi) {
+        const headRev = new THREE.Mesh(new THREE.ConeGeometry(headRad, headLen, 3), mat);
+        headRev.rotation.x = -Math.PI / 2;
+        headRev.scale.set(1, 1, 0.25);
+        headRev.position.z = -len / 2 + headLen / 2;
+        group.add(headRev);
+      }
+
+      group.position.set((ar.from[0] + ar.to[0]) / 2, 0.52, (ar.from[1] + ar.to[1]) / 2);
+      group.rotation.y = angle;
+      scene.add(group);
+      return { id: ar.id, mat };
     });
 
     // Removable Laser-Etched Epoxy Lid (Completely hidden when lidOpen === true!)
@@ -566,13 +588,12 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
         mat.emissiveIntensity = boost;
       });
 
-      tracePulses.forEach((tr, idx) => {
-        tr.dot.position.copy(tr.curve.getPoint((t * 0.75 + idx * 0.15) % 1));
-        if (tr.id === 'i2c_filter' || tr.id === 'i2c_safety') {
-          (tr.dot.material as THREE.MeshBasicMaterial).color.set(curEval.i2cAck ? '#38bdf8' : '#f43f5e');
+      arrowItems.forEach((ar) => {
+        if (ar.id === 'i2c_filter' || ar.id === 'i2c_safety') {
+          ar.mat.color.set(curEval.i2cAck ? '#38bdf8' : '#f43f5e');
         }
-        if (tr.id === 'safety_fsm') {
-          (tr.dot.material as THREE.MeshBasicMaterial).color.set(irqActive ? '#ff2b45' : '#10b981');
+        if (ar.id === 'safety_fsm') {
+          ar.mat.color.set(irqActive ? '#ff2b45' : '#f43f5e');
         }
       });
 
