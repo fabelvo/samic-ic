@@ -129,9 +129,10 @@ function getErrCodeNibble(code: SimEvaluation['activeFaultCode']): number {
 
 function createPcbTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1024;
+  c.width = 2048;
+  c.height = 2048;
   const ctx = c.getContext('2d')!;
+  ctx.scale(2, 2);
 
   // Dark teal solder mask
   ctx.fillStyle = '#072228';
@@ -239,6 +240,7 @@ function createPcbTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -341,23 +343,52 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     );
   };
 
+  // Capture crisp 4K top-down transparent PNG snapshot for Canva slides
   const handleCapturePng = () => {
     const renderer = rendererRef.current;
     const scene = sceneRef.current;
     const camera = cameraRef.current;
-    if (!renderer || !scene || !camera) return;
+    const el = containerRef.current;
+    if (!renderer || !scene || !camera || !el) return;
+
     const prevBg = scene.background;
+    const prevPr = renderer.getPixelRatio();
+    const prevW = Math.max(1, el.clientWidth);
+    const prevH = Math.max(1, el.clientHeight);
+
+    const size = Math.min(3840, renderer.capabilities.maxTextureSize || 3840);
+    const half = 5.75; // Khớp sát bo mạch PCB 10.8×10.8 với viền thoáng nhẹ
+    const topCam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 50);
+    topCam.position.set(0, 18, 0);
+    topCam.up.set(0, 0, -1);
+    topCam.lookAt(0, 0, 0);
+    topCam.updateProjectionMatrix();
+
     scene.background = null;
     renderer.setClearColor(0x000000, 0);
-    renderer.render(scene, camera);
-    const dataUrl = renderer.domElement.toDataURL('image/png');
-    scene.background = prevBg;
-    renderer.render(scene, camera);
+    renderer.setPixelRatio(1);
+    renderer.setSize(size, size, false);
+    renderer.render(scene, topCam);
 
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = lidOpenRef.current ? 'SAMIC_ASIC_v2_OpenDie.png' : 'SAMIC_ASIC_v2_Package.png';
-    a.click();
+    const filename = lidOpenRef.current
+      ? 'SAMIC_ASIC_v2_OpenDie_4K_TopDown.png'
+      : 'SAMIC_ASIC_v2_Package_4K_TopDown.png';
+
+    renderer.domElement.toBlob((blob) => {
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+      // Khôi phục viewport & góc nhìn hiện tại ngay lập tức
+      scene.background = prevBg;
+      renderer.setPixelRatio(prevPr);
+      renderer.setSize(prevW, prevH, false);
+      renderer.render(scene, camera);
+    }, 'image/png');
   };
 
   useEffect(() => {
@@ -625,16 +656,19 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
     const makeBlockCanvas = (info: DieBlockInfo) => {
       const isWideBar = info.id === 'clk_icg';
       const c = document.createElement('canvas');
-      c.width = isWideBar ? 1024 : 512;
-      c.height = isWideBar ? 160 : 256;
+      c.width = isWideBar ? 2048 : 1024;
+      c.height = isWideBar ? 320 : 512;
       const ctx = c.getContext('2d')!;
+      ctx.scale(2, 2);
+      const w = isWideBar ? 1024 : 512;
+      const h = isWideBar ? 160 : 256;
 
       ctx.fillStyle = info.id === 'safety' ? '#1c0c14' : '#091824';
-      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = info.color;
       ctx.lineWidth = isWideBar ? 8 : 10;
       if (isWideBar) ctx.setLineDash([18, 10]);
-      ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+      ctx.strokeRect(8, 8, w - 16, h - 16);
       ctx.setLineDash([]);
 
       ctx.textAlign = 'center';
@@ -661,6 +695,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
 
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
       return tex;
     };
 
@@ -723,9 +758,10 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
 
     // Removable Laser-Etched Epoxy Lid (Completely hidden when lidOpen === true!)
     const lidCanvas = document.createElement('canvas');
-    lidCanvas.width = 512;
-    lidCanvas.height = 512;
+    lidCanvas.width = 1024;
+    lidCanvas.height = 1024;
     const lctx = lidCanvas.getContext('2d')!;
+    lctx.scale(2, 2);
     lctx.fillStyle = '#141e27';
     lctx.fillRect(0, 0, 512, 512);
     lctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
@@ -755,6 +791,7 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
 
     const lidTex = new THREE.CanvasTexture(lidCanvas);
     lidTex.colorSpace = THREE.SRGBColorSpace;
+    lidTex.anisotropy = 8;
     const lidSideMat = new THREE.MeshStandardMaterial({ color: '#17232d', roughness: 0.68, metalness: 0.14 });
     const lidTopMat = new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.64, metalness: 0.1 });
     const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.34, 5.26), [
@@ -897,9 +934,9 @@ export const Chip3DScene: React.FC<Chip3DSceneProps> = ({ inputs, evalState, com
                 <Download size={12} /> Tải 3D (.GLB)
               </span>
             </button>
-            <button type="button" className="cam-btn" onClick={handleCapturePng} title="Chụp ảnh PNG nền trong suốt dán vào Canva">
+            <button type="button" className="cam-btn" onClick={handleCapturePng} title="Chụp ảnh PNG 4K trực diện từ trên xuống (nền trong suốt) dán vào Canva">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Camera size={12} /> Chụp PNG
+                <Camera size={12} /> Chụp PNG 4K
               </span>
             </button>
           </>
